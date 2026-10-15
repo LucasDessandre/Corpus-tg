@@ -1,5 +1,5 @@
 /* =============================================================================
-   Perfil — dados do usuário, histórico de lesões (RF 9) e saída da conta.
+   Minha conta — dados pessoais, histórico de lesões (RF 9) e saída da conta.
    ============================================================================= */
 
 (async () => {
@@ -7,154 +7,125 @@
 
   const { api, esc, num, icone, nivelClasse, iniciais, toast } = Corpus;
 
-  const topo = Corpus.montarCasca({
-    ativa: 'perfil.html',
-    acoes: `<button class="btn-icone" id="config" aria-label="Editar dados pessoais">${icone.engrenagem}</button>`,
-  });
-  topo.querySelector('.logo-beta').remove();
-
+  Corpus.montarCasca({ ativa: 'perfil.html' });
   await Corpus.exigirLogin();
+
   const raiz = document.getElementById('conteudo');
   let perfil = null;
 
   async function carregar() {
-    const r = await api.get('perfil.php');
+    const [r, rLesoes] = await Promise.all([api.get('perfil.php'), api.get('lesoes.php')]);
     if (!r.ok) { raiz.innerHTML = `<div class="vazio"><b>Ops!</b>${esc(r.erro)}</div>`; return; }
     perfil = r.dados;
-    render();
+    render(rLesoes.ok ? rLesoes.dados : []);
   }
 
-  function render() {
+  function render(lesoes) {
     raiz.innerHTML = `
-      <section class="perfil-topo">
-        <div class="avatar" aria-hidden="true">${esc(iniciais(perfil.nome_usuario))}</div>
-        <h1>${esc(perfil.nome_usuario)}</h1>
-        <span class="email">${esc(perfil.email)}</span>
-        <span class="selo-nivel ${nivelClasse(perfil.nivel_experiencia)}">${esc(perfil.nivel_experiencia)}</span>
-      </section>
-
-      <div class="duas-colunas">
-        <div class="card metrica" style="text-align:center">
-          <span class="num">${perfil.peso_kg ? num(perfil.peso_kg, 1) + ' <small>kg</small>' : '—'}</span>
-          <span class="leg" style="color:var(--t3)">Peso atual</span>
-        </div>
-        <div class="card metrica" style="text-align:center">
-          <span class="num">${perfil.altura_cm ? perfil.altura_cm + ' <small>cm</small>' : '—'}</span>
-          <span class="leg" style="color:var(--t3)">Altura</span>
-        </div>
-      </div>
-
-      <nav class="menu-lista" aria-label="Opções da conta">
-        <button class="menu-item" data-acao="editar">${icone.usuario}<span>Editar dados pessoais</span>${icone.chevron.replace('<svg', '<svg class="chev"')}</button>
-        <button class="menu-item" data-acao="lesoes">${icone.pulso}<span>Histórico de lesões</span>${icone.chevron.replace('<svg', '<svg class="chev"')}</button>
-        <button class="menu-item" data-acao="ajuda">${icone.ajuda}<span>Ajuda e suporte</span>${icone.chevron.replace('<svg', '<svg class="chev"')}</button>
-        <button class="menu-item sair" data-acao="sair">${icone.sair}<span>Sair da conta</span></button>
-      </nav>
-
-      <p class="ajuda" style="text-align:center">O conteúdo do Corpus tem finalidade educativa e não substitui a avaliação de um profissional de educação física ou de saúde.</p>`;
-  }
-
-  /* ---------------------------------------------------------------------------
-     Editar dados pessoais
-     ------------------------------------------------------------------------ */
-  function editar() {
-    const m = Corpus.abrirModal(`
-      <h2>Editar dados pessoais</h2>
-      <form class="form" id="formPerfil" novalidate>
-        <div class="campo">
-          <label for="nome">Nome</label>
-          <input type="text" id="nome" maxlength="50" value="${esc(perfil.nome_usuario)}" required>
-        </div>
-        <div class="campo">
-          <label for="nivel">Nível de experiência</label>
-          <select id="nivel">
-            ${['Iniciante', 'Intermediário', 'Avançado'].map((n) => `<option${n === perfil.nivel_experiencia ? ' selected' : ''}>${n}</option>`).join('')}
-          </select>
-        </div>
-        <div class="duas-colunas">
-          <div class="campo">
-            <label for="peso">Peso (kg)</label>
-            <input type="number" id="peso" min="20" max="400" step="0.1" inputmode="decimal" value="${perfil.peso_kg ?? ''}">
+      <div class="grade-perfil">
+        <aside class="card cartao-perfil">
+          <div class="avatar" aria-hidden="true">${esc(iniciais(perfil.nome_usuario))}</div>
+          <div>
+            <h2>${esc(perfil.nome_usuario)}</h2>
+            <span class="email">${esc(perfil.email)}</span>
           </div>
-          <div class="campo">
-            <label for="altura">Altura (cm)</label>
-            <input type="number" id="altura" min="80" max="260" step="1" inputmode="numeric" value="${perfil.altura_cm ?? ''}">
+          <span class="selo-nivel ${nivelClasse(perfil.nivel_experiencia)}">${esc(perfil.nivel_experiencia)}</span>
+          <div class="duas-colunas">
+            <div class="dado"><b>${perfil.peso_kg ? num(perfil.peso_kg, 1) + '<small>kg</small>' : '—'}</b><span>Peso</span></div>
+            <div class="dado"><b>${perfil.altura_cm ? perfil.altura_cm + '<small>cm</small>' : '—'}</b><span>Altura</span></div>
           </div>
-        </div>
-        <p class="ajuda">Peso e altura são usados no cálculo do gasto calórico.</p>
-        <div class="acoes">
-          <button class="btn btn-secundario" type="button" data-cancelar>Cancelar</button>
-          <button class="btn btn-primario" type="submit">Salvar</button>
-        </div>
-      </form>`);
+          <button class="btn btn-perigo-suave" type="button" id="sair">${icone.sair} Sair da conta</button>
+        </aside>
 
-    const f = m.el.querySelector('#formPerfil');
-    m.el.querySelector('[data-cancelar]').addEventListener('click', m.fechar);
+        <div class="coluna">
+          <section class="card">
+            <h2 class="titulo-secao">Dados pessoais</h2>
+            <form class="form" id="formPerfil" novalidate>
+              <div class="duas-colunas">
+                <div class="campo">
+                  <label for="nome">Nome</label>
+                  <input type="text" id="nome" maxlength="50" value="${esc(perfil.nome_usuario)}" required>
+                </div>
+                <div class="campo">
+                  <label for="nivel">Nível de experiência</label>
+                  <select id="nivel">
+                    ${['Iniciante', 'Intermediário', 'Avançado'].map((n) => `<option${n === perfil.nivel_experiencia ? ' selected' : ''}>${n}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="campo">
+                  <label for="peso">Peso (kg)</label>
+                  <input type="number" id="peso" min="20" max="400" step="0.1" inputmode="decimal" value="${perfil.peso_kg ?? ''}">
+                </div>
+                <div class="campo">
+                  <label for="altura">Altura (cm)</label>
+                  <input type="number" id="altura" min="80" max="260" step="1" inputmode="numeric" value="${perfil.altura_cm ?? ''}">
+                </div>
+              </div>
+              <div class="linha-titulo" style="margin:0">
+                <span class="ajuda">O e-mail de acesso não pode ser alterado.</span>
+                <button class="btn btn-primario" type="submit">${icone.salvar} Salvar alterações</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card">
+            <div class="linha-titulo">
+              <h2 class="titulo-secao">Histórico de lesões e desconfortos</h2>
+              <span class="ajuda">${lesoes.length} relato${lesoes.length === 1 ? '' : 's'}</span>
+            </div>
+            ${lesoes.length ? `
+              <div class="lista-lesoes">
+                ${lesoes.map((l) => `
+                  <div class="lesao">
+                    <div class="lesao-topo"><b>${esc(l.local_lesao)} · ${esc(l.tipo_desconforto)}</b><span class="dor">${l.intensidade_dor}/10</span></div>
+                    <span>${l.exercicio ? esc(l.exercicio) : 'Sem exercício vinculado'}${l.carga_relacionada != null ? ` · ${num(l.carga_relacionada, 1)} kg` : ''}</span>
+                    ${l.observacoes ? `<span>${esc(l.observacoes)}</span>` : ''}
+                    <small>${Corpus.data(l.data_registro).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small>
+                  </div>`).join('')}
+              </div>`
+            : '<p class="ajuda">Nenhum desconforto registrado. Use o botão "Senti dor" durante o treino quando precisar.</p>'}
+          </section>
+
+          <section class="card">
+            <h2 class="titulo-secao">Como usar o Corpus</h2>
+            <ul class="ajuda-lista">
+              <li><span class="ico-caixa">${icone.livro}</span><span><b>Biblioteca:</b> abra a ficha de um exercício para ver o vídeo, o passo a passo, os alertas e as dicas.</span></li>
+              <li><span class="ico-caixa">${icone.calendario}</span><span><b>Meu Treino:</b> monte sua rotina, ajuste séries e repetições e veja a estimativa de calorias.</span></li>
+              <li><span class="ico-caixa" style="--cor:var(--alerta)">${icone.alerta}</span><span><b>Durante o treino:</b> registre a carga de cada exercício. Se ela subir mais de 30% em relação à anterior, o Corpus avisa sobre o risco de lesão.</span></li>
+              <li><span class="ico-caixa" style="--cor:var(--perigo)">${icone.pulso}</span><span><b>Senti dor:</b> registre o local e a intensidade. Dor forte ou persistente? Pare e procure um profissional.</span></li>
+            </ul>
+          </section>
+        </div>
+      </div>`;
+
+    raiz.querySelector('#sair').addEventListener('click', async () => {
+      if (await Corpus.confirmar({ titulo: 'Sair da conta?', texto: 'Você precisará fazer login novamente.', ok: 'Sair', perigo: true })) {
+        Corpus.sair();
+      }
+    });
+
+    const f = raiz.querySelector('#formPerfil');
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const botao = f.querySelector('[type=submit]');
+      botao.disabled = true;
       const r = await api.put('perfil.php', {
         nome_usuario: f.nome.value.trim(),
         nivel_experiencia: f.nivel.value,
         peso_kg: f.peso.value === '' ? null : Number(f.peso.value),
         altura_cm: f.altura.value === '' ? null : Number(f.altura.value),
       });
+      botao.disabled = false;
       if (!r.ok) { toast(r.erro, 'erro'); return; }
-      perfil = r.dados;
-      m.fechar();
-      render();
       toast(r.mensagem);
+      carregar();
+      const chip = document.querySelector('#chipUsuario');
+      if (chip) {
+        chip.querySelector('.av').textContent = iniciais(r.dados.nome_usuario);
+        chip.querySelector('.nome').textContent = r.dados.nome_usuario.split(' ')[0];
+      }
     });
   }
-
-  /* ---------------------------------------------------------------------------
-     Histórico de lesões (RF 9)
-     ------------------------------------------------------------------------ */
-  async function lesoes() {
-    const r = await api.get('lesoes.php');
-    if (!r.ok) { toast(r.erro, 'erro'); return; }
-    const lista = r.dados;
-    const m = Corpus.abrirModal(`
-      <h2>Histórico de lesões</h2>
-      ${lista.length ? `
-        <p>${lista.length} relato${lista.length > 1 ? 's' : ''} de desconforto registrado${lista.length > 1 ? 's' : ''}.</p>
-        <div class="menu-lista">
-          ${lista.map((l) => `
-            <div class="lesao">
-              <div class="lesao-topo"><b>${esc(l.local_lesao)} · ${esc(l.tipo_desconforto)}</b><span class="dor">${l.intensidade_dor}/10</span></div>
-              <span>${l.exercicio ? esc(l.exercicio) : 'Sem exercício vinculado'}${l.carga_relacionada != null ? ` · ${num(l.carga_relacionada, 1)} kg` : ''}</span>
-              ${l.observacoes ? `<span>${esc(l.observacoes)}</span>` : ''}
-              <small>${Corpus.data(l.data_registro).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small>
-            </div>`).join('')}
-        </div>`
-      : '<p>Nenhum desconforto registrado. Use o botão "Senti dor" durante o treino quando precisar.</p>'}
-      <button class="btn btn-secundario btn-bloco" data-fechar>Fechar</button>`);
-    m.el.querySelector('[data-fechar]').addEventListener('click', m.fechar);
-  }
-
-  function ajuda() {
-    const m = Corpus.abrirModal(`
-      <h2>Ajuda e suporte</h2>
-      <p><b>Biblioteca:</b> toque em um exercício para ver o vídeo, o passo a passo, os alertas e as dicas.</p>
-      <p><b>Meu Treino:</b> monte sua rotina, ajuste séries e repetições e veja a estimativa de calorias.</p>
-      <p><b>Durante o treino:</b> registre a carga de cada exercício. Se ela subir mais de 30% em relação à anterior, o Corpus avisa sobre o risco de lesão.</p>
-      <p><b>Senti dor:</b> registre o local e a intensidade. Dor forte ou persistente? Pare e procure um profissional.</p>
-      <p class="ajuda">Corpus — Trabalho de Graduação, Fatec Araçatuba, 2026.</p>
-      <button class="btn btn-secundario btn-bloco" data-fechar>Fechar</button>`);
-    m.el.querySelector('[data-fechar]').addEventListener('click', m.fechar);
-  }
-
-  raiz.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-acao]');
-    if (!b) return;
-    const acao = b.dataset.acao;
-    if (acao === 'editar') editar();
-    if (acao === 'lesoes') lesoes();
-    if (acao === 'ajuda') ajuda();
-    if (acao === 'sair' && await Corpus.confirmar({ titulo: 'Sair da conta?', texto: 'Você precisará fazer login novamente.', ok: 'Sair', perigo: true })) {
-      Corpus.sair();
-    }
-  });
-  document.getElementById('config').addEventListener('click', () => perfil && editar());
 
   carregar();
 })();

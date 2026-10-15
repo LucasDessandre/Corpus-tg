@@ -11,11 +11,21 @@
   <link rel="stylesheet" href="assets/css/corpus.css">
 </head>
 <body>
-  <div class="app">
-    <main class="conteudo" id="conteudo">
-      <p class="carregando">Carregando treino…</p>
-    </main>
-  </div>
+  <main class="pagina">
+    <div class="wrap">
+      <header class="cabecalho-pagina">
+        <div>
+          <p class="sobretitulo">Meu treino</p>
+          <h1>Monte sua rotina</h1>
+          <p class="descricao">Escolha os exercícios, ajuste séries e repetições e acompanhe a estimativa de duração e gasto calórico.</p>
+        </div>
+        <div class="cabecalho-acoes">
+          <button class="btn btn-perigo-suave" id="excluir" type="button" hidden>Excluir treino</button>
+        </div>
+      </header>
+      <div id="conteudo"><p class="carregando">Carregando treino…</p></div>
+    </div>
+  </main>
 
   <script src="assets/js/corpus.js"></script>
   <script src="assets/js/paginas/meu-treino.js"></script>

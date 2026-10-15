@@ -15,9 +15,16 @@
   document.querySelectorAll('.entrada[data-icone]').forEach((el) => {
     el.insertAdjacentHTML('afterbegin', icone[el.dataset.icone]);
   });
+  document.querySelectorAll('[data-beneficios] li').forEach((li) => {
+    li.innerHTML = `${icone.check}<span>${li.innerHTML}</span>`;
+  });
 
-  /* Quem já está logado não precisa ver o login */
-  api.get('auth.php?acao=sessao').then((r) => { if (r.ok) location.replace('index.html'); });
+  /* Quem já está logado não precisa ver o login. Sem servidor (página
+     aberta como arquivo ou Apache parado), já avisa antes do usuário digitar. */
+  api.get('auth.php?acao=sessao').then((r) => {
+    if (r.ok) location.replace('index.html');
+    else if (r.status === 0) mostrarErro(r.erro);
+  });
 
   /* Vindo do cadastro: avisa e preenche o e-mail */
   if (!ehCadastro) {

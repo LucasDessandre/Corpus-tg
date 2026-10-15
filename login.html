@@ -12,34 +12,51 @@
 </head>
 <body>
   <main class="auth">
-    <div class="auth-caixa">
-      <div class="auth-topo">
-        <span class="logo-marca">CO<i>RPUS</i></span>
-        <p>Bem-vindo de volta! Faça login para acessar seu treino e evolução.</p>
+    <section class="auth-marca" aria-label="Sobre o Corpus">
+      <span class="logo-marca">CO<i>RPUS</i></span>
+      <div>
+        <h2>Treine certo, <span>evolua sempre.</span></h2>
+        <p>Orientação técnica, controle de carga e acompanhamento da sua evolução para treinar com segurança.</p>
       </div>
+      <ul class="beneficios" data-beneficios>
+        <li><b>Biblioteca com vídeos</b> e passo a passo de cada exercício.</li>
+        <li><b>Alerta de sobrecarga</b> quando a carga sobe rápido demais.</li>
+        <li><b>Registro de desconfortos</b> e histórico da sua evolução.</li>
+      </ul>
+      <small>Trabalho de Graduação — Fatec Araçatuba, 2026</small>
+    </section>
 
-      <form class="form" id="form" novalidate>
-        <div class="erro-form" id="erro" role="alert" hidden></div>
-
-        <div class="campo compacto">
-          <label for="email">E-mail</label>
-          <div class="entrada" data-icone="email">
-            <input type="email" id="email" name="email" placeholder="Seu e-mail" autocomplete="email" required>
-          </div>
+    <section class="auth-form">
+      <div class="auth-caixa">
+        <span class="logo"><span class="logo-marca">CO<i>RPUS</i></span></span>
+        <div>
+          <h1>Entrar</h1>
+          <p class="descricao">Bem-vindo de volta! Acesse seu treino e sua evolução.</p>
         </div>
 
-        <div class="campo compacto">
-          <label for="senha">Senha</label>
-          <div class="entrada" data-icone="cadeado">
-            <input type="password" id="senha" name="senha" placeholder="Sua senha" autocomplete="current-password" required>
+        <form class="form" id="form" novalidate>
+          <div class="erro-form" id="erro" role="alert" hidden></div>
+
+          <div class="campo">
+            <label for="email">E-mail</label>
+            <div class="entrada" data-icone="email">
+              <input type="email" id="email" name="email" placeholder="seu@email.com" autocomplete="email" required>
+            </div>
           </div>
-        </div>
 
-        <button class="btn btn-primario btn-bloco" type="submit" id="entrar">Entrar</button>
-      </form>
+          <div class="campo">
+            <label for="senha">Senha</label>
+            <div class="entrada" data-icone="cadeado">
+              <input type="password" id="senha" name="senha" placeholder="Sua senha" autocomplete="current-password" required>
+            </div>
+          </div>
 
-      <p class="auth-rodape">Ainda não tem conta? <a href="cadastro.html">Criar Conta</a></p>
-    </div>
+          <button class="btn btn-primario btn-bloco" type="submit" id="entrar">Entrar</button>
+        </form>
+
+        <p class="auth-rodape">Ainda não tem conta? <a href="cadastro.html">Criar conta</a></p>
+      </div>
+    </section>
   </main>
 
   <script src="assets/js/corpus.js"></script>

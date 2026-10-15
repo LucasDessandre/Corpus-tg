@@ -8,13 +8,12 @@
 
   const { api, esc, num, icone, nivelClasse, miniatura, toast, treinoAtual } = Corpus;
 
-  Corpus.montarCasca({
-    ativa: 'meu-treino.html',
-    acoes: `<button class="btn-icone" id="excluir" aria-label="Excluir este treino">${icone.lixeira}</button>`,
-  });
-
+  Corpus.montarCasca({ ativa: 'meu-treino.html' });
   const usuario = await Corpus.exigirLogin();
+
   const raiz = document.getElementById('conteudo');
+  const btnExcluir = document.getElementById('excluir');
+  btnExcluir.insertAdjacentHTML('afterbegin', icone.lixeira);
 
   const estado = {
     treinos: [],
@@ -44,6 +43,7 @@
     estado.atual = structuredClone(treino);
     estado.alterado = false;
     if (treino.id_treino) treinoAtual.set(treino.id_treino);
+    btnExcluir.hidden = !treino.id_treino;
     render();
   }
 
@@ -74,41 +74,47 @@
   function render() {
     const t = estado.atual;
     raiz.innerHTML = `
-      ${estado.treinos.length ? `
-        <div class="chips" id="treinos" role="toolbar" aria-label="Meus treinos">
-          ${estado.treinos.map((x) => `
-            <button class="chip" data-id="${x.id_treino}" aria-pressed="${x.id_treino === t.id_treino}">${esc(x.nome)}</button>`).join('')}
-          <button class="chip" data-id="novo" aria-pressed="${!t.id_treino}">+ Novo</button>
-        </div>` : ''}
+      <div class="grade-treino">
+        <aside class="card painel-treino" aria-label="Resumo do treino">
+          <div class="campo">
+            <label for="nome">Nome do treino</label>
+            <input type="text" id="nome" maxlength="100" placeholder="Ex: Treino A — Peito e Tríceps" value="${esc(t.nome)}">
+          </div>
 
-      <div class="campo compacto">
-        <label for="nome">Nome do treino</label>
-        <input type="text" id="nome" maxlength="100" placeholder="Ex: Treino A — Peito e Tríceps" value="${esc(t.nome)}">
-      </div>
+          <div class="indicadores" aria-live="polite">
+            <div><b id="totEx"></b><span>Exercícios</span></div>
+            <div><b id="totMin"></b><span>Duração</span></div>
+            <div><b id="totKcal"></b><span>Kcal est.</span></div>
+          </div>
 
-      <div class="card indicadores" aria-live="polite">
-        <div><b id="totEx"></b><span>Exercícios</span></div>
-        <div><b id="totMin"></b><span>Estimado</span></div>
-        <div><b id="totKcal"></b><span>Kcal est.</span></div>
-      </div>
+          <div class="peso-linha">
+            <label class="campo-rotulo" for="peso">Seu peso corporal</label>
+            <span class="entrada-peso"><input type="number" id="peso" min="20" max="400" step="0.1" inputmode="decimal" value="${estado.peso}" placeholder="70"><span>kg</span></span>
+            <span class="ajuda">Usado para calcular o gasto calórico.</span>
+          </div>
 
-      <div class="peso-linha">
-        <label for="peso">Seu peso:</label>
-        <span class="entrada-peso"><input type="number" id="peso" min="20" max="400" step="0.1" inputmode="decimal" value="${estado.peso}" placeholder="70"><span>kg</span></span>
-        <small>— para calcular o gasto calórico</small>
-      </div>
+          <div class="painel-acoes">
+            <button class="btn btn-primario btn-bloco" id="iniciar" type="button"${t.itens.length ? '' : ' disabled'}>${icone.play} Iniciar treino</button>
+            <button class="btn btn-secundario btn-bloco" id="salvar" type="button">${icone.salvar} Salvar treino</button>
+          </div>
+        </aside>
 
-      <section>
-        <div class="linha-titulo">
-          <h2 class="rotulo">Exercícios</h2>
-          <button class="btn btn-mini btn-contorno-dica" id="adicionar" type="button">+ Adicionar da Biblioteca</button>
+        <div class="coluna">
+          ${estado.treinos.length ? `
+            <div class="chips" id="treinos" role="toolbar" aria-label="Meus treinos">
+              ${estado.treinos.map((x) => `
+                <button class="chip" data-id="${x.id_treino}" aria-pressed="${x.id_treino === t.id_treino}">${esc(x.nome)}</button>`).join('')}
+              <button class="chip" data-id="novo" aria-pressed="${!t.id_treino}">${icone.mais} Novo treino</button>
+            </div>` : ''}
+
+          <section>
+            <div class="linha-titulo">
+              <h2 class="titulo-secao">Exercícios</h2>
+              <button class="btn btn-secundario btn-mini" id="adicionar" type="button">${icone.mais} Adicionar da biblioteca</button>
+            </div>
+            <div class="lista-treino" id="itens">${itensHTML()}</div>
+          </section>
         </div>
-        <div class="lista-treino" id="itens">${itensHTML()}</div>
-      </section>
-
-      <div class="barra-acoes">
-        <button class="btn btn-secundario" id="salvar" type="button">${icone.salvar} Salvar</button>
-        <button class="btn btn-primario" id="iniciar" type="button"${t.itens.length ? '' : ' disabled'}>${icone.play} Iniciar treino</button>
       </div>`;
 
     atualizarTotais();
@@ -117,30 +123,30 @@
   function itensHTML() {
     const itens = estado.atual.itens;
     if (!itens.length) {
-      return `<div class="vazio"><b>Nenhum exercício ainda</b>Use "Adicionar da Biblioteca" para montar sua rotina.</div>`;
+      return `<div class="vazio"><b>Nenhum exercício ainda</b>Use "Adicionar da biblioteca" para montar sua rotina.</div>`;
     }
     return itens.map((i, idx) => `
       <article class="card item-treino" data-idx="${idx}">
         <div class="item-treino-topo">
           <div class="ordem">
-            <button type="button" data-mover="-1" aria-label="Mover para cima"${idx === 0 ? ' disabled' : ''}>↑</button>
-            <button type="button" data-mover="1" aria-label="Mover para baixo"${idx === itens.length - 1 ? ' disabled' : ''}>↓</button>
+            <button type="button" data-mover="-1" aria-label="Mover para cima"${idx === 0 ? ' disabled' : ''}>${icone.cima}</button>
+            <button type="button" data-mover="1" aria-label="Mover para baixo"${idx === itens.length - 1 ? ' disabled' : ''}>${icone.baixo}</button>
           </div>
           ${miniatura(i)}
           <div class="info">
-            <h3>${esc(i.nome)}</h3>
+            <h3>${idx + 1}. ${esc(i.nome)}</h3>
             <span class="tags">
               <span class="tag">${esc(i.grupo)}</span>
               <span class="tag tag-nivel-${nivelClasse(i.nivel_dificuldade)}">${esc(i.nivel_dificuldade)}</span>
             </span>
           </div>
-          <button class="btn-icone" type="button" data-remover aria-label="Remover ${esc(i.nome)}">✕</button>
+          <button class="btn-icone" type="button" data-remover aria-label="Remover ${esc(i.nome)}">${icone.fechar}</button>
         </div>
-        <div class="steppers">
+        <div class="item-treino-corpo">
           ${stepper('Séries', 'numero_series', i.numero_series, 1, 20)}
           ${stepper('Repetições', 'numero_repeticoes', i.numero_repeticoes, 1, 100)}
+          <p class="kcal-item">${icone.fogo} <b data-kcal>~${num(estimar(i).kcal)} kcal</b></p>
         </div>
-        <p class="kcal-item">🔥 <b data-kcal>~${num(estimar(i).kcal)} kcal</b> estimados neste exercício</p>
       </article>`).join('');
   }
 
@@ -159,7 +165,7 @@
   function atualizarTotais() {
     const tot = totais();
     raiz.querySelector('#totEx').textContent = estado.atual.itens.length;
-    raiz.querySelector('#totMin').textContent = `${Math.round(tot.min)}min`;
+    raiz.querySelector('#totMin').textContent = `${Math.round(tot.min)} min`;
     raiz.querySelector('#totKcal').textContent = num(tot.kcal);
     raiz.querySelectorAll('.item-treino').forEach((card) => {
       const item = estado.atual.itens[card.dataset.idx];
@@ -299,9 +305,9 @@
     }
   });
 
-  document.getElementById('excluir').addEventListener('click', async () => {
+  btnExcluir.addEventListener('click', async () => {
     const t = estado.atual;
-    if (!t.id_treino) { abrir(estado.treinos[0] || novoTreino()); return; }
+    if (!t.id_treino) return;
     const ok = await Corpus.confirmar({
       titulo: 'Excluir treino?',
       texto: `"${esc(t.nome)}" será removido. O histórico de treinos já realizados é mantido.`,

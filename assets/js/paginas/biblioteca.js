@@ -1,166 +1,207 @@
 /* =============================================================================
    Biblioteca de exercícios
-     RF 3  lista de exercícios com orientações
+     RF 3  catálogo de exercícios com orientações
      RF 4  filtro por grupo muscular + contador (consulta ao banco, sem recarregar)
      RF 5  vídeo de execução carregado sob demanda
-     RF 6  abas Execução, Alertas e Dicas
+     RF 6  ficha com abas Execução, Alertas e Dicas
+
+   Duas vistas na mesma página, controladas pelo endereço:
+       biblioteca.html                 → catálogo
+       biblioteca.html#exercicio-3     → ficha do exercício 3
+   Assim o botão "voltar" do navegador funciona e cada ficha tem link próprio.
    ============================================================================= */
 
 (async () => {
   'use strict';
 
-  const { api, esc, icone, nivelClasse, miniatura, toast, treinoAtual } = Corpus;
+  const { api, esc, icone, nivelClasse, toast, treinoAtual } = Corpus;
 
-  Corpus.montarCasca({
-    ativa: 'biblioteca.html',
-    acoes: `<button class="btn-icone" id="abrirBusca" aria-label="Buscar exercício" aria-expanded="false">${icone.busca}</button>
-            <a class="btn-icone" href="perfil.html" aria-label="Meu perfil">${icone.usuario}</a>`,
-  });
-
+  Corpus.montarCasca({ ativa: 'biblioteca.html' });
   await Corpus.exigirLogin();
 
   const el = {
-    grupos:   document.getElementById('grupos'),
-    lista:    document.getElementById('lista'),
-    contador: document.getElementById('contador'),
-    ordenar:  document.getElementById('ordenar'),
-    busca:    document.getElementById('busca'),
-    q:        document.getElementById('q'),
-    abrirBusca: document.getElementById('abrirBusca'),
+    cabecalho: document.getElementById('cabecalho'),
+    catalogo:  document.getElementById('catalogo'),
+    ficha:     document.getElementById('ficha'),
+    grupos:    document.getElementById('grupos'),
+    lista:     document.getElementById('lista'),
+    contador:  document.getElementById('contador'),
+    ordem:     document.getElementById('ordem'),
+    q:         document.getElementById('q'),
   };
+  document.getElementById('busca').insertAdjacentHTML('afterbegin', icone.busca);
 
-  const ORDENS = [
-    { id: 'nome',  rotulo: 'Nome' },
-    { id: 'nivel', rotulo: 'Nível' },
-    { id: 'grupo', rotulo: 'Grupo' },
-  ];
   const PESO_NIVEL = { Iniciante: 1, 'Intermediário': 2, 'Avançado': 3 };
 
   const estado = {
+    todos: [],          // biblioteca completa (para a ficha e os relacionados)
+    lista: [],          // resultado do filtro por grupo (vem da API)
     grupo: '',          // '' = todos
-    exercicios: [],
     termo: '',
-    ordem: 0,
-    aberto: Number(new URLSearchParams(location.search).get('ex')) || null,
     aba: 'execucao',
   };
 
+  /* Link antigo ?ex=ID continua funcionando */
+  const exAntigo = new URLSearchParams(location.search).get('ex');
+  if (exAntigo) history.replaceState(null, '', `biblioteca.html#exercicio-${exAntigo}`);
+
   /* Sem acento e minúsculo: ninguém digita "glúteos" com acento na academia */
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const criticos = (ex) => ex.alertas.filter((a) => a.critico).length;
 
   /* ---------------------------------------------------------------------------
      Dados
      ------------------------------------------------------------------------ */
-  async function carregar() {
+  async function carregarLista() {
     el.lista.setAttribute('aria-busy', 'true');
     const r = await api.get('exercicios.php' + (estado.grupo ? `?grupo=${estado.grupo}` : ''));
     el.lista.removeAttribute('aria-busy');
 
     if (!r.ok) {
       el.lista.innerHTML = `<div class="vazio"><b>Erro ao carregar a lista de movimentos.</b>${esc(r.erro)}</div>`;  // Msg3
-      return;
+      return false;
     }
-    estado.exercicios = r.dados.exercicios;
+    estado.lista = r.dados.exercicios;
+    if (!estado.grupo) estado.todos = r.dados.exercicios;
     renderGrupos(r.dados.grupos);
     renderLista();
+    return true;
   }
 
   /* ---------------------------------------------------------------------------
-     Render
+     Catálogo
      ------------------------------------------------------------------------ */
-  let gruposRenderizados = false;
+  let gruposProntos = false;
   function renderGrupos(grupos) {
-    if (!gruposRenderizados) {
+    if (!gruposProntos && grupos) {
       const total = grupos.reduce((s, g) => s + Number(g.total), 0);
       el.grupos.innerHTML =
-        `<button class="chip" data-grupo="">Todos <b>${total}</b></button>` +
-        grupos.map((g) => `<button class="chip" data-grupo="${g.id_grupo_muscular}">${esc(g.nome)} <b>${g.total}</b></button>`).join('');
-      gruposRenderizados = true;
+        `<button class="grupo-btn" data-grupo="">Todos <b>${total}</b></button>` +
+        grupos.map((g) => `<button class="grupo-btn" data-grupo="${g.id_grupo_muscular}">${esc(g.nome)} <b>${g.total}</b></button>`).join('');
+      gruposProntos = true;
     }
-    el.grupos.querySelectorAll('.chip').forEach((c) =>
-      c.setAttribute('aria-pressed', String(c.dataset.grupo === String(estado.grupo))));
+    el.grupos.querySelectorAll('.grupo-btn').forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.grupo === String(estado.grupo))));
   }
 
   function filtrados() {
     const termo = norm(estado.termo.trim());
-    const ordem = ORDENS[estado.ordem].id;
-    return estado.exercicios
+    const ordem = el.ordem.value;
+    return estado.lista
       .filter((e) => !termo || [e.nome, e.grupo, e.equipamento || '', ...e.secundarios].some((t) => norm(t).includes(termo)))
       .sort((a, b) => {
-        if (ordem === 'nivel') {
-          const d = PESO_NIVEL[a.nivel_dificuldade] - PESO_NIVEL[b.nivel_dificuldade];
-          if (d) return d;
-        }
-        if (ordem === 'grupo') {
-          const d = a.grupo.localeCompare(b.grupo, 'pt-BR');
-          if (d) return d;
-        }
-        return a.nome.localeCompare(b.nome, 'pt-BR');
+        let d = 0;
+        if (ordem === 'nivel') d = PESO_NIVEL[a.nivel_dificuldade] - PESO_NIVEL[b.nivel_dificuldade];
+        if (ordem === 'grupo') d = a.grupo.localeCompare(b.grupo, 'pt-BR');
+        if (ordem === 'risco') d = criticos(b) - criticos(a);
+        return d || a.nome.localeCompare(b.nome, 'pt-BR');
       });
   }
 
   function renderLista() {
     const lista = filtrados();
-    el.contador.innerHTML = `<b>${lista.length}</b> exercício${lista.length === 1 ? '' : 's'}`;
+    el.contador.innerHTML = `<b>${lista.length}</b> exercício${lista.length === 1 ? '' : 's'} encontrado${lista.length === 1 ? '' : 's'}`;
 
-    if (!lista.length) {
-      el.lista.innerHTML = `<div class="vazio"><b>Nenhum exercício encontrado</b>
-        ${estado.termo ? 'Tente outro termo de busca.' : 'Nenhum exercício encontrado para este grupo muscular.'}</div>`;  // Msg4
-      return;
-    }
-    el.lista.innerHTML = lista.map(cardHTML).join('');
-
-    const aberto = el.lista.querySelector('.ex-card.aberto');
-    if (aberto) ligarCard(aberto);
+    el.lista.innerHTML = lista.length
+      ? lista.map(cardHTML).join('')
+      : `<div class="vazio" style="grid-column:1/-1"><b>Nenhum exercício encontrado</b>
+          ${estado.termo ? 'Tente outro termo de busca.' : 'Nenhum exercício encontrado para este grupo muscular.'}</div>`;  // Msg4
   }
 
   function cardHTML(ex) {
-    const aberto = ex.id_exercicio === estado.aberto;
+    const nCrit = criticos(ex);
     return `
-      <article class="ex-card${aberto ? ' aberto' : ''}" data-id="${ex.id_exercicio}">
-        <button class="ex-cabeca" aria-expanded="${aberto}" aria-controls="corpo-${ex.id_exercicio}">
-          ${miniatura(ex)}
-          <span class="info">
-            <h3>${esc(ex.nome)}</h3>
-            <span class="tags">
-              <span class="tag">${esc(ex.grupo)}</span>
-              <span class="tag tag-nivel-${nivelClasse(ex.nivel_dificuldade)}">${esc(ex.nivel_dificuldade)}</span>
-            </span>
+      <a class="ex-card" href="#exercicio-${ex.id_exercicio}">
+        <span class="capa">
+          ${ex.url_thumb ? `<img src="${esc(ex.url_thumb)}" alt="" loading="lazy">` : ''}
+          <span class="tags">
+            <span class="tag">${esc(ex.grupo)}</span>
+            <span class="tag tag-nivel-${nivelClasse(ex.nivel_dificuldade)}">${esc(ex.nivel_dificuldade)}</span>
           </span>
-          <span class="seta" aria-hidden="true">${icone.seta}</span>
-        </button>
-        ${aberto ? corpoHTML(ex) : ''}
-      </article>`;
+        </span>
+        <span class="corpo">
+          <h3>${esc(ex.nome)}</h3>
+          ${ex.secundarios.length ? `<span class="secundarios">Secundários: ${ex.secundarios.map(esc).join(', ')}</span>` : ''}
+          <span class="rodape-card">
+            <span>${icone.lista} ${ex.passos.length} passos</span>
+            <span class="${nCrit ? 'perigo' : ''}">${icone.alerta} ${ex.alertas.length} alertas</span>
+            <span class="ver">Ver ficha</span>
+          </span>
+        </span>
+      </a>`;
   }
 
-  function corpoHTML(ex) {
-    const abas = [
-      ['execucao', '📋 Execução'],
-      ['alertas', '⚠️ Alertas'],
-      ['dicas', '💡 Dicas'],
-    ];
-    return `
-      <div class="ex-corpo" id="corpo-${ex.id_exercicio}">
-        ${ex.secundarios.length ? `
-          <div class="secundarios">Secundários:
-            ${ex.secundarios.map((s) => `<span class="tag">${esc(s)}</span>`).join('')}
-          </div>` : ''}
+  /* ---------------------------------------------------------------------------
+     Ficha do exercício
+     ------------------------------------------------------------------------ */
+  function renderFicha(ex) {
+    const relacionados = [
+      ...estado.todos.filter((e) => e.grupo === ex.grupo && e.id_exercicio !== ex.id_exercicio),
+      ...estado.todos.filter((e) => e.grupo !== ex.grupo),
+    ].slice(0, 3);
+    const nCrit = criticos(ex);
 
-        <div class="player">
-          <button class="player-capa" type="button" aria-label="Assistir execução de ${esc(ex.nome)}">
-            ${ex.url_thumb ? `<img src="${esc(ex.url_thumb)}" alt="">` : ''}
-            <span>${icone.play} Assistir execução</span>
-          </button>
+    el.ficha.innerHTML = `
+      <div style="display:grid; gap:28px">
+        <a class="voltar" href="#">${icone.voltar} Voltar para a biblioteca</a>
+
+        <div class="ficha">
+          <div class="ficha-midia">
+            <div class="player" id="player">
+              <button class="player-capa" type="button" aria-label="Assistir execução de ${esc(ex.nome)}">
+                ${ex.url_thumb ? `<img src="${esc(ex.url_thumb)}" alt="">` : ''}
+                <span>${icone.play} Assistir execução</span>
+              </button>
+            </div>
+            <dl class="fatos">
+              <div><dt>Grupo principal</dt><dd>${esc(ex.grupo)}</dd></div>
+              <div><dt>Secundários</dt><dd>${ex.secundarios.map(esc).join(', ') || '—'}</dd></div>
+              <div><dt>Equipamento</dt><dd>${esc(ex.equipamento || '—')}</dd></div>
+              <div><dt>Nível</dt><dd>${esc(ex.nivel_dificuldade)}</dd></div>
+            </dl>
+            <button class="btn btn-primario btn-bloco" type="button" id="adicionar">${icone.mais} Adicionar ao meu treino</button>
+          </div>
+
+          <div class="ficha-conteudo">
+            <div class="tags">
+              <span class="tag">${esc(ex.grupo)}</span>
+              <span class="tag tag-nivel-${nivelClasse(ex.nivel_dificuldade)}">${esc(ex.nivel_dificuldade)}</span>
+              ${nCrit ? `<span class="tag tag-risco">${nCrit} alerta${nCrit > 1 ? 's' : ''} crítico${nCrit > 1 ? 's' : ''}</span>` : ''}
+            </div>
+            <h2>${esc(ex.nome)}</h2>
+            <p class="descricao">Leia os alertas de segurança antes de aumentar a carga. Na dúvida, reduza o peso e priorize a amplitude e o controle do movimento.</p>
+
+            <div class="abas" role="tablist">
+              ${aba('execucao', icone.lista, 'Execução', ex.passos.length)}
+              ${aba('alertas', icone.alerta, 'Alertas', ex.alertas.length)}
+              ${aba('dicas', icone.dica, 'Dicas', ex.dicas.length)}
+            </div>
+            <div role="tabpanel" id="painelAba">${abaHTML(ex)}</div>
+          </div>
         </div>
 
-        <div class="abas" role="tablist">
-          ${abas.map(([id, rotulo]) => `
-            <button role="tab" data-aba="${id}" aria-selected="${estado.aba === id}">${rotulo}</button>`).join('')}
-        </div>
-        <div class="aba-conteudo" role="tabpanel">${abaHTML(ex)}</div>
-
-        <button class="btn btn-primario btn-bloco btn-adicionar" type="button">${icone.mais} Adicionar ao meu treino</button>
+        ${relacionados.length ? `
+          <section>
+            <h2 class="titulo-secao">Outros exercícios</h2>
+            <div class="grade-cards">${relacionados.map(cardHTML).join('')}</div>
+          </section>` : ''}
       </div>`;
+
+    el.ficha.querySelector('.player-capa').addEventListener('click', () => Corpus.tocarVideo(el.ficha.querySelector('#player'), ex));
+    el.ficha.querySelector('.abas').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-aba]');
+      if (!b) return;
+      estado.aba = b.dataset.aba;
+      el.ficha.querySelectorAll('[data-aba]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      el.ficha.querySelector('#painelAba').innerHTML = abaHTML(ex);
+    });
+    el.ficha.querySelector('#adicionar').addEventListener('click', (e) => adicionar(ex, e.currentTarget));
+
+    document.title = `${ex.nome} — Corpus`;
+  }
+
+  function aba(id, ico, rotulo, qtd) {
+    return `<button role="tab" data-aba="${id}" aria-selected="${estado.aba === id}">${ico} ${rotulo} <b>${qtd}</b></button>`;
   }
 
   function abaHTML(ex) {
@@ -168,35 +209,40 @@
       return ex.alertas.length
         ? `<ul class="notas">${ex.alertas.map((a) => `
             <li class="nota ${a.critico ? 'nota-critico' : 'nota-aviso'}">
-              <span class="ico" aria-hidden="true">${a.critico ? '🚨' : '⚠️'}</span>
-              <span>${a.critico ? '<b>CRÍTICO:</b> ' : ''}${esc(a.texto)}</span>
+              ${icone.alerta}<span>${a.critico ? '<b>Crítico:</b> ' : ''}${esc(a.texto)}</span>
             </li>`).join('')}</ul>`
         : '<p class="ajuda">Sem alertas cadastrados para este exercício.</p>';
     }
     if (estado.aba === 'dicas') {
       return ex.dicas.length
-        ? `<ul class="notas">${ex.dicas.map((d) => `
-            <li class="nota nota-dica"><span class="ico" aria-hidden="true">💡</span><span>${esc(d)}</span></li>`).join('')}</ul>`
+        ? `<ul class="notas">${ex.dicas.map((d) => `<li class="nota nota-dica">${icone.dica}<span>${esc(d)}</span></li>`).join('')}</ul>`
         : '<p class="ajuda">Sem dicas cadastradas para este exercício.</p>';
     }
     return `<ol class="passos">${ex.passos.map((p, i) => `
       <li><span class="n">${i + 1}</span><span>${esc(p)}</span></li>`).join('')}</ol>`;
   }
 
-  /* Liga os eventos internos do card aberto */
-  function ligarCard(card) {
-    const ex = estado.exercicios.find((e) => e.id_exercicio === Number(card.dataset.id));
-    const player = card.querySelector('.player');
+  /* ---------------------------------------------------------------------------
+     Navegação entre catálogo e ficha
+     ------------------------------------------------------------------------ */
+  function rotear() {
+    const m = location.hash.match(/^#exercicio-(\d+)$/);
+    const ex = m && estado.todos.find((e) => e.id_exercicio === Number(m[1]));
 
-    card.querySelector('.player-capa').addEventListener('click', () => Corpus.tocarVideo(player, ex));
-    card.querySelector('.abas').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-aba]');
-      if (!b) return;
-      estado.aba = b.dataset.aba;
-      card.querySelectorAll('[data-aba]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
-      card.querySelector('.aba-conteudo').innerHTML = abaHTML(ex);
-    });
-    card.querySelector('.btn-adicionar').addEventListener('click', (e) => adicionar(ex, e.currentTarget));
+    if (ex) {
+      estado.aba = 'execucao';
+      renderFicha(ex);
+      el.catalogo.hidden = true;
+      el.cabecalho.hidden = true;
+      el.ficha.hidden = false;
+    } else {
+      el.ficha.hidden = true;
+      el.ficha.innerHTML = '';
+      el.catalogo.hidden = false;
+      el.cabecalho.hidden = false;
+      document.title = 'Corpus — Biblioteca de exercícios';
+    }
+    window.scrollTo({ top: 0 });
   }
 
   /* ---------------------------------------------------------------------------
@@ -214,49 +260,21 @@
 
     if (!r.ok) { toast(r.erro, r.status === 409 ? 'ok' : 'erro'); return; }
     treinoAtual.set(r.dados.id_treino);
-    toast(`${ex.nome} adicionado a "${r.dados.nome}" 💪`);
+    toast(`${ex.nome} adicionado a "${r.dados.nome}"`);
   }
 
   el.grupos.addEventListener('click', (e) => {
-    const chip = e.target.closest('.chip');
-    if (!chip || chip.dataset.grupo === String(estado.grupo)) return;
-    estado.grupo = chip.dataset.grupo;
-    estado.aberto = null;
+    const b = e.target.closest('.grupo-btn');
+    if (!b || b.dataset.grupo === String(estado.grupo)) return;
+    estado.grupo = b.dataset.grupo;
     renderGrupos();
-    carregar();
+    carregarLista();
   });
 
-  el.lista.addEventListener('click', (e) => {
-    const cabeca = e.target.closest('.ex-cabeca');
-    if (!cabeca) return;
-    const id = Number(cabeca.closest('.ex-card').dataset.id);
-    estado.aberto = estado.aberto === id ? null : id;
-    estado.aba = 'execucao';
-    renderLista();
-    if (estado.aberto) {
-      el.lista.querySelector('.ex-card.aberto')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  });
+  el.ordem.addEventListener('change', renderLista);
+  el.q.addEventListener('input', () => { estado.termo = el.q.value; renderLista(); });
 
-  el.ordenar.addEventListener('click', () => {
-    estado.ordem = (estado.ordem + 1) % ORDENS.length;
-    el.ordenar.textContent = `Ordenar: ${ORDENS[estado.ordem].rotulo}`;
-    renderLista();
-  });
+  window.addEventListener('hashchange', rotear);
 
-  el.abrirBusca.addEventListener('click', () => {
-    const abrir = el.busca.hidden;
-    el.busca.hidden = !abrir;
-    el.abrirBusca.setAttribute('aria-expanded', String(abrir));
-    if (abrir) el.q.focus();
-    else if (estado.termo) { estado.termo = ''; el.q.value = ''; renderLista(); }
-  });
-
-  el.q.addEventListener('input', () => {
-    estado.termo = el.q.value;
-    renderLista();
-  });
-
-  await carregar();
-  if (estado.aberto) el.lista.querySelector('.ex-card.aberto')?.scrollIntoView({ block: 'start' });
+  if (await carregarLista()) rotear();
 })();

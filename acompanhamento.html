@@ -11,15 +11,22 @@
   <link rel="stylesheet" href="assets/css/corpus.css">
 </head>
 <body>
-  <div class="app com-rodape">
-    <main class="conteudo" id="conteudo">
-      <p class="carregando">Carregando treino…</p>
-    </main>
-  </div>
-
-  <div class="rodape-fixo">
-    <button class="btn btn-claro btn-bloco" id="finalizar" type="button" disabled>Finalizar treino</button>
-  </div>
+  <main class="pagina">
+    <div class="wrap">
+      <header class="cabecalho-pagina">
+        <div>
+          <p class="sobretitulo">Treino em andamento</p>
+          <h1 id="titulo">Registre suas cargas</h1>
+          <p class="descricao">Informe a carga e as repetições de cada exercício. Sentiu algo estranho? Use "Senti dor".</p>
+        </div>
+        <div class="cabecalho-acoes">
+          <span class="cronometro" id="cronometro" aria-label="Tempo de treino">00:00</span>
+          <button class="btn btn-primario" id="finalizar" type="button" disabled>Finalizar treino</button>
+        </div>
+      </header>
+      <div id="conteudo"><p class="carregando">Carregando treino…</p></div>
+    </div>
+  </main>
 
   <script src="assets/js/corpus.js"></script>
   <script src="assets/js/paginas/acompanhamento.js"></script>

@@ -12,54 +12,71 @@
 </head>
 <body>
   <main class="auth">
-    <div class="auth-caixa">
-      <div class="auth-topo">
-        <span class="logo-marca">CO<i>RPUS</i></span>
-        <p>Crie sua conta para começar a treinar com orientação técnica e prevenir lesões.</p>
+    <section class="auth-marca" aria-label="Sobre o Corpus">
+      <span class="logo-marca">CO<i>RPUS</i></span>
+      <div>
+        <h2>Comece com <span>a técnica certa.</span></h2>
+        <p>Quase metade dos praticantes de musculação já se lesionou, muitas vezes por falta de orientação. O Corpus ajuda você a treinar com segurança desde o primeiro dia.</p>
       </div>
+      <ul class="beneficios" data-beneficios>
+        <li><b>Monte seu treino</b> com séries, repetições e estimativa de calorias.</li>
+        <li><b>Registre cargas</b> e receba alertas antes de exagerar.</li>
+        <li><b>Acompanhe sua evolução</b> semana a semana.</li>
+      </ul>
+      <small>Trabalho de Graduação — Fatec Araçatuba, 2026</small>
+    </section>
 
-      <form class="form" id="form" novalidate>
-        <div class="erro-form" id="erro" role="alert" hidden></div>
-
-        <div class="campo">
-          <label for="nome">Nome de Usuário</label>
-          <div class="entrada" data-icone="usuario">
-            <input type="text" id="nome" name="nome_usuario" placeholder="Como quer ser chamado?" maxlength="50" autocomplete="nickname" required>
-          </div>
+    <section class="auth-form">
+      <div class="auth-caixa">
+        <span class="logo"><span class="logo-marca">CO<i>RPUS</i></span></span>
+        <div>
+          <h1>Criar conta</h1>
+          <p class="descricao">Leva menos de um minuto.</p>
         </div>
 
-        <div class="campo">
-          <label for="email">E-mail</label>
-          <div class="entrada" data-icone="email">
-            <input type="email" id="email" name="email" placeholder="seu@email.com" maxlength="100" autocomplete="email" required>
+        <form class="form" id="form" novalidate>
+          <div class="erro-form" id="erro" role="alert" hidden></div>
+
+          <div class="campo">
+            <label for="nome">Nome de usuário</label>
+            <div class="entrada" data-icone="usuario">
+              <input type="text" id="nome" name="nome_usuario" placeholder="Como quer ser chamado?" maxlength="50" autocomplete="nickname" required>
+            </div>
           </div>
-        </div>
 
-        <div class="campo">
-          <label for="senha">Senha</label>
-          <div class="entrada" data-icone="cadeado">
-            <input type="password" id="senha" name="senha" placeholder="Crie uma senha forte" minlength="8" maxlength="72" autocomplete="new-password" required>
+          <div class="campo">
+            <label for="email">E-mail</label>
+            <div class="entrada" data-icone="email">
+              <input type="email" id="email" name="email" placeholder="seu@email.com" maxlength="100" autocomplete="email" required>
+            </div>
           </div>
-          <span class="ajuda">Mínimo de 8 caracteres, com letras e números.</span>
-        </div>
 
-        <div class="campo">
-          <label for="nivel">Nível de Experiência</label>
-          <div class="entrada" data-icone="nivel">
-            <select id="nivel" name="nivel_experiencia" required>
-              <option value="" disabled selected>Selecione sua experiência</option>
-              <option>Iniciante</option>
-              <option>Intermediário</option>
-              <option>Avançado</option>
-            </select>
+          <div class="campo">
+            <label for="senha">Senha</label>
+            <div class="entrada" data-icone="cadeado">
+              <input type="password" id="senha" name="senha" placeholder="Crie uma senha forte" minlength="8" maxlength="72" autocomplete="new-password" required>
+            </div>
+            <span class="ajuda">Mínimo de 8 caracteres, com letras e números.</span>
           </div>
-        </div>
 
-        <button class="btn btn-primario btn-bloco" type="submit" id="entrar">Criar minha conta</button>
-      </form>
+          <div class="campo">
+            <label for="nivel">Nível de experiência</label>
+            <div class="entrada" data-icone="nivel">
+              <select id="nivel" name="nivel_experiencia" required>
+                <option value="" disabled selected>Selecione sua experiência</option>
+                <option>Iniciante</option>
+                <option>Intermediário</option>
+                <option>Avançado</option>
+              </select>
+            </div>
+          </div>
 
-      <p class="auth-rodape">Já tem uma conta? <a href="login.html">Fazer Login</a></p>
-    </div>
+          <button class="btn btn-primario btn-bloco" type="submit" id="entrar">Criar minha conta</button>
+        </form>
+
+        <p class="auth-rodape">Já tem uma conta? <a href="login.html">Fazer login</a></p>
+      </div>
+    </section>
   </main>
 
   <script src="assets/js/corpus.js"></script>

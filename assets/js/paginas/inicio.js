@@ -1,5 +1,5 @@
 /* =============================================================================
-   Tela Inicial — nível do usuário, treino do dia e resumo da semana.
+   Página Inicial — nível do usuário, treino do dia e resumo da semana.
    ============================================================================= */
 
 (async () => {
@@ -7,12 +7,9 @@
 
   const { api, esc, num, icone, nivelClasse, miniatura, toast, treinoAtual } = Corpus;
 
-  Corpus.montarCasca({
-    ativa: 'index.html',
-    acoes: `<a class="btn-icone" href="perfil.html" aria-label="Meu perfil">${icone.usuario}</a>`,
-  });
-
+  Corpus.montarCasca({ ativa: 'index.html' });
   await Corpus.exigirLogin();
+
   const raiz = document.getElementById('conteudo');
 
   const FRASES = [
@@ -33,39 +30,47 @@
     const primeiroNome = usuario.nome_usuario.split(' ')[0];
     const [frase, sub] = FRASES[new Date().getDate() % FRASES.length];
 
+    document.getElementById('saudacao').innerHTML = `Olá, <span>${esc(primeiroNome)}</span>`;
+    document.getElementById('subtitulo').innerHTML =
+      `<span class="selo-nivel ${nivelClasse(usuario.nivel_experiencia)}">${esc(usuario.nivel_experiencia)}</span>`;
+
     raiz.innerHTML = `
-      <section class="saudacao">
-        <h1>Olá, <span>${esc(primeiroNome)}</span> 👋</h1>
-        <span class="selo-nivel ${nivelClasse(usuario.nivel_experiencia)}">${esc(usuario.nivel_experiencia)}</span>
-      </section>
+      <div class="grade-inicio">
+        <section>
+          <div class="linha-titulo">
+            <h2 class="titulo-secao">Treino de hoje</h2>
+            ${treinos.length > 1 ? `
+              <label class="seletor-treino">
+                <span class="sr-only">Escolher treino</span>
+                <select id="trocaTreino">
+                  ${treinos.map((t) => `<option value="${t.id_treino}"${t.id_treino === treino?.id_treino ? ' selected' : ''}>${esc(t.nome)}</option>`).join('')}
+                </select>
+              </label>` : ''}
+          </div>
+          ${treino && treino.itens.length ? cardTreino(treino, ativa) : cardSemTreino(treino)}
+        </section>
 
-      <div class="frase"><b>${esc(frase)}</b><span>${esc(sub)}</span></div>
+        <aside class="coluna">
+          <section>
+            <h2 class="titulo-secao">Resumo da semana</h2>
+            <div class="card lista-estatisticas">
+              ${estatistica(icone.calendario, 'var(--destaque)', semana.treinos, '', 'treinos realizados',
+                delta(semana.treinos - semana.treinos_semana_passada, '', 'vs. semana passada'))}
+              ${estatistica(icone.peso, 'var(--ok)', volumeCurto(semana.volume), semana.volume >= 1000 ? 't' : 'kg', 'de carga total movida',
+                delta(semana.volume - semana.volume_semana_passada, 'kg', 'vs. semana passada'))}
+              ${estatistica(icone.fogo, 'var(--alerta)', semana.dias_seguidos, semana.dias_seguidos === 1 ? 'dia' : 'dias', 'seguidos de treino',
+                semana.dias_seguidos >= 3 ? '<span class="delta">Mantenha o ritmo!</span>' : '')}
+            </div>
+          </section>
 
-      <section>
-        <div class="linha-titulo">
-          <h2 class="rotulo">Treino de hoje</h2>
-          ${treinos.length > 1 ? `
-            <label class="seletor-treino">
-              <span class="sr-only">Escolher treino</span>
-              <select id="trocaTreino">
-                ${treinos.map((t) => `<option value="${t.id_treino}"${t.id_treino === treino?.id_treino ? ' selected' : ''}>${esc(t.nome)}</option>`).join('')}
-              </select>
-            </label>` : ''}
-        </div>
-        ${treino && treino.itens.length ? cardTreino(treino, ativa) : cardSemTreino(treino)}
-      </section>
+          <div class="frase"><b>${esc(frase)}</b><span>${esc(sub)}</span></div>
 
-      <section>
-        <h2 class="rotulo">Resumo da semana</h2>
-        <div class="resumo">
-          ${blocoResumo('📅', semana.treinos, '', 'Treinos realizados',
-            delta(semana.treinos - semana.treinos_semana_passada, '', 'vs sem. passada'), 'var(--destaque)')}
-          ${blocoResumo('🏋️', volumeCurto(semana.volume), semana.volume >= 1000 ? 't' : 'kg', 'Carga total',
-            delta(semana.volume - semana.volume_semana_passada, 'kg'), 'var(--ok)')}
-          ${blocoResumo('🔥', semana.dias_seguidos, '', 'Dias seguidos',
-            semana.dias_seguidos >= 3 ? '<span class="delta">Mantenha o ritmo! 🎉</span>' : '', 'var(--alerta)')}
-        </div>
-      </section>`;
+          <nav class="atalhos" aria-label="Atalhos">
+            ${atalho('biblioteca.html', icone.livro, 'Biblioteca de exercícios', 'Vídeos e orientações técnicas')}
+            ${atalho('evolucao.html', icone.grafico, 'Minha evolução', 'Volume semanal e progressão de carga')}
+          </nav>
+        </aside>
+      </div>`;
 
     raiz.querySelector('#trocaTreino')?.addEventListener('change', (e) => {
       treinoAtual.set(e.target.value);
@@ -83,13 +88,15 @@
 
     return `
       <div class="card treino-hoje">
-        <span class="selo-hoje">${emAndamento ? 'Em andamento' : 'Hoje'}</span>
-        <div>
-          <h2>${esc(treino.nome)}</h2>
-          <p class="meta"><b>${total}</b> exercício${total > 1 ? 's' : ''} · ~${Math.round(minutos)} min estimados</p>
+        <div class="treino-hoje-topo">
+          <div>
+            <span class="selo-hoje">${emAndamento ? 'Em andamento' : 'Hoje'}</span>
+            <h2>${esc(treino.nome)}</h2>
+            <p class="meta"><b>${total}</b> exercício${total > 1 ? 's' : ''} · cerca de ${Math.round(minutos)} min</p>
+          </div>
         </div>
         <div class="progresso">
-          <div class="progresso-topo"><span>Progresso</span><b>${feitos}/${total} concluídos</b></div>
+          <div class="progresso-topo"><span>Progresso de hoje</span><b>${feitos}/${total} concluídos</b></div>
           <div class="barra"><i style="width:${(feitos / total) * 100}%"></i></div>
         </div>
         <div class="lista-ex">
@@ -97,11 +104,13 @@
             <div class="item-ex">
               ${miniatura(i)}
               <div><b>${esc(i.nome)}</b><small>${i.numero_series} séries · ${i.numero_repeticoes} reps</small></div>
-              <span class="check${i.concluido ? ' feito' : ''}" aria-label="${i.concluido ? 'Concluído' : 'Pendente'}">✓</span>
+              <span class="check${i.concluido ? ' feito' : ''}" aria-label="${i.concluido ? 'Concluído' : 'Pendente'}">${icone.check}</span>
             </div>`).join('')}
         </div>
-        <button class="btn btn-primario btn-bloco" id="iniciar">${icone.play} ${emAndamento ? 'Continuar treino' : 'Iniciar treino'}</button>
-        <a class="btn btn-secundario btn-bloco" href="biblioteca.html">${icone.mais} Adicionar exercícios</a>
+        <div class="treino-hoje-acoes">
+          <button class="btn btn-primario" id="iniciar">${icone.play} ${emAndamento ? 'Continuar treino' : 'Iniciar treino'}</button>
+          <a class="btn btn-secundario" href="meu-treino.html">Editar treino</a>
+        </div>
       </div>`;
   }
 
@@ -115,14 +124,20 @@
       </div>`;
   }
 
-  function blocoResumo(ico, valor, unidade, legenda, extra, cor) {
+  function estatistica(ico, cor, valor, unidade, legenda, extra) {
     return `
-      <div class="card" style="--cor:${cor}">
-        <span class="ico" aria-hidden="true">${ico}</span>
-        <span class="num">${valor}${unidade ? `<small>${unidade}</small>` : ''}</span>
-        <span class="leg">${legenda}</span>
-        ${extra}
+      <div class="estatistica">
+        <span class="ico-caixa" style="--cor:${cor}">${ico}</span>
+        <div>
+          <span class="num">${valor}${unidade ? `<small>${unidade}</small>` : ''}</span>
+          <div class="leg">${legenda}</div>
+          ${extra}
+        </div>
       </div>`;
+  }
+
+  function atalho(href, ico, titulo, sub) {
+    return `<a class="atalho" href="${href}"><span class="ico-caixa">${ico}</span><div><b>${titulo}</b><small>${sub}</small></div>${icone.chevron}</a>`;
   }
 
   /* Volume em toneladas a partir de 1000 kg */
@@ -135,7 +150,7 @@
     const sinal = dif > 0 ? '+' : '−';
     const abs = Math.abs(dif);
     const valor = unidade === 'kg' ? volumeCurto(abs) + (abs >= 1000 ? 't' : 'kg') : num(abs);
-    return `<span class="delta" style="${dif < 0 ? 'color:var(--t3)' : ''}">${sinal}${valor} ${sufixo}</span>`;
+    return `<span class="delta${dif < 0 ? ' neg' : ''}">${sinal}${valor} ${sufixo}</span>`;
   }
 
   async function iniciar(idTreino) {

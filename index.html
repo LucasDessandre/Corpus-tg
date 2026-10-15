@@ -11,11 +11,19 @@
   <link rel="stylesheet" href="assets/css/corpus.css">
 </head>
 <body>
-  <div class="app">
-    <main class="conteudo" id="conteudo">
-      <p class="carregando">Carregando…</p>
-    </main>
-  </div>
+  <main class="pagina">
+    <div class="wrap">
+      <header class="cabecalho-pagina">
+        <div>
+          <p class="sobretitulo">Painel</p>
+          <h1 id="saudacao">Olá!</h1>
+          <p class="descricao" id="subtitulo">Seu treino de hoje e o resumo da semana.</p>
+        </div>
+        <div class="cabecalho-acoes" id="acoesPagina"></div>
+      </header>
+      <div id="conteudo"><p class="carregando">Carregando…</p></div>
+    </div>
+  </main>
 
   <script src="assets/js/corpus.js"></script>
   <script src="assets/js/paginas/inicio.js"></script>

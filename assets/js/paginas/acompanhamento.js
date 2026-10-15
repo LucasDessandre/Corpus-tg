@@ -8,39 +8,43 @@
 (async () => {
   'use strict';
 
-  const { api, esc, num, toast } = Corpus;
+  const { api, esc, num, icone, miniatura, toast } = Corpus;
 
   const LIMITE_AUMENTO = 0.30;   // o mesmo valor de api/_funcoes.php
 
-  const topo = Corpus.montarCasca({ nav: false, acoes: '<span class="cronometro" id="cronometro" aria-label="Tempo de treino">00:00</span>' });
-  topo.querySelector('.logo-beta').remove();
-
+  Corpus.montarCasca({});
   await Corpus.exigirLogin();
 
   const raiz = document.getElementById('conteudo');
   const btnFinalizar = document.getElementById('finalizar');
+  const cronometro = document.getElementById('cronometro');
   const idSessao = Number(new URLSearchParams(location.search).get('sessao'));
+
+  cronometro.innerHTML = `${icone.relogio}<span>00:00</span>`;
+  btnFinalizar.insertAdjacentHTML('afterbegin', icone.bandeira);
 
   let sessao = null;
 
   /* ---------------------------------------------------------------------------
      Carregamento
      ------------------------------------------------------------------------ */
+  function semSessao(titulo, texto, link, rotulo) {
+    document.querySelector('.cabecalho-acoes').hidden = true;
+    raiz.innerHTML = `<div class="vazio"><b>${titulo}</b>${texto}<br><a class="btn btn-primario" href="${link}">${rotulo}</a></div>`;
+  }
+
   async function carregar() {
     if (!idSessao) { location.replace('meu-treino.html'); return; }
     const r = await api.get(`sessoes.php?id=${idSessao}`);
-    if (!r.ok) {
-      raiz.innerHTML = `<div class="vazio"><b>Treino não encontrado</b>${esc(r.erro)}<br><a class="btn btn-primario" href="index.html">Voltar ao início</a></div>`;
-      return;
-    }
+    if (!r.ok) { semSessao('Treino não encontrado', esc(r.erro), 'index.html', 'Voltar ao início'); return; }
     sessao = r.dados;
 
     if (sessao.status !== 'Em andamento') {
-      raiz.innerHTML = `<div class="vazio"><b>Este treino já foi finalizado</b>Confira o resultado na tela de evolução.<br><a class="btn btn-primario" href="evolucao.html">Ver evolução</a></div>`;
-      document.querySelector('.rodape-fixo').hidden = true;
+      semSessao('Este treino já foi finalizado', 'Confira o resultado na página de evolução.', 'evolucao.html', 'Ver evolução');
       return;
     }
 
+    document.getElementById('titulo').textContent = sessao.nome_treino;
     iniciarCronometro(sessao.segundos_decorridos);
     render();
     btnFinalizar.disabled = false;
@@ -48,9 +52,16 @@
 
   function render() {
     raiz.innerHTML = `
-      <h1 class="titulo-pagina">Registre suas cargas</h1>
-      <p class="ajuda" style="margin-top:-12px">${esc(sessao.nome_treino)}</p>
-      ${sessao.itens.length ? sessao.itens.map(cardHTML).join('') : '<div class="vazio"><b>Treino sem exercícios</b>O treino desta sessão foi excluído ou esvaziado.</div>'}`;
+      <div class="card dica-seguranca">
+        <span class="ico-caixa" style="--cor:var(--alerta)">${icone.escudo}</span>
+        <p><b>Progressão segura:</b> aumentar mais de 30% da carga de uma sessão para outra eleva o risco de lesões articulares e tendinopatias. O Corpus avisa antes de salvar.</p>
+      </div>
+
+      ${sessao.itens.length
+        ? `<div class="grade-registros">${sessao.itens.map(cardHTML).join('')}</div>`
+        : '<div class="vazio"><b>Treino sem exercícios</b>O treino desta sessão foi excluído ou esvaziado.</div>'}
+
+      <button class="btn btn-secundario btn-bloco" type="button" data-finalizar>${icone.bandeira} Finalizar treino</button>`;
   }
 
   function cardHTML(item) {
@@ -59,36 +70,38 @@
     return `
       <article class="card registro${reg ? ' salvo' : ''}" data-id="${item.id_exercicio}">
         <div class="registro-topo">
+          ${miniatura(item)}
           <div>
             <h3>${esc(item.nome)}</h3>
-            <small>Meta: ${item.numero_series} séries de ${item.numero_repeticoes} reps • Última carga: ${ultima != null ? num(ultima, 1) + 'kg' : '—'}</small>
+            <small>Meta: ${item.numero_series} × ${item.numero_repeticoes} reps · Última carga: ${ultima != null ? num(ultima, 1) + ' kg' : '—'}</small>
           </div>
-          <button class="btn-dor" type="button" data-dor>⚠ Senti dor</button>
+          <button class="btn-dor" type="button" data-dor>${icone.alerta} Senti dor</button>
         </div>
         <div class="registro-campos">
-          <div class="campo compacto">
+          <div class="campo">
             <label for="carga-${item.id_exercicio}">Carga (kg)</label>
             <input type="number" id="carga-${item.id_exercicio}" data-carga inputmode="decimal" min="0" max="1000" step="0.5"
                    placeholder="${ultima != null ? num(ultima, 1) : '0'}" value="${reg ? reg.carga_utilizada : ''}">
           </div>
-          <div class="campo compacto">
+          <div class="campo">
             <label for="reps-${item.id_exercicio}">Reps feitas</label>
             <input type="number" id="reps-${item.id_exercicio}" data-reps inputmode="numeric" min="0" max="200"
                    value="${reg ? reg.repeticoes_feitas : item.numero_repeticoes}">
           </div>
-          <button class="btn btn-primario btn-salvar" type="button" data-salvar>${reg ? '✓ Salvo' : '✓ Salvar'}</button>
+          <button class="btn btn-primario btn-salvar" type="button" data-salvar>${rotuloSalvar(!!reg)}</button>
         </div>
         <p class="aviso-carga" data-aviso hidden></p>
       </article>`;
   }
 
+  const rotuloSalvar = (salvo) => `${icone.check} ${salvo ? 'Salvo' : 'Salvar'}`;
   const itemDoCard = (card) => sessao.itens.find((i) => i.id_exercicio === Number(card.dataset.id));
 
   /* ---------------------------------------------------------------------------
      Cronômetro
      ------------------------------------------------------------------------ */
   function iniciarCronometro(segundosIniciais) {
-    const el = document.getElementById('cronometro');
+    const el = cronometro.querySelector('span');
     const inicio = Date.now() - segundosIniciais * 1000;
     const tique = () => {
       const s = Math.floor((Date.now() - inicio) / 1000);
@@ -116,13 +129,13 @@
     const card = e.target.closest('.registro');
     if (!card) return;
     card.classList.remove('salvo');
-    card.querySelector('[data-salvar]').textContent = '✓ Salvar';
+    card.querySelector('[data-salvar]').innerHTML = rotuloSalvar(false);
 
     if (e.target.matches('[data-carga]')) {
       const a = aumento(itemDoCard(card), Number(e.target.value));
       const aviso = card.querySelector('[data-aviso]');
       aviso.hidden = a === null;
-      if (a !== null) aviso.textContent = `⚠ +${Math.round(a * 100)}% em relação à última carga. Progrida com cautela.`;
+      if (a !== null) aviso.innerHTML = `${icone.alerta} +${Math.round(a * 100)}% em relação à última carga. Progrida com cautela.`;
     }
   });
 
@@ -130,11 +143,11 @@
     return new Promise((resolve) => {
       let escolha = 'reduzir';
       const m = Corpus.abrirModal(`
-        <h2>⚠️ Aumento Abrupto de Carga</h2>
+        <h2>${icone.alerta} Aumento abrupto de carga</h2>
         <p>Você está tentando aumentar a carga em <b>${Math.round(percentual)}%</b> em relação ao treino anterior (o limite seguro é 30%).</p>
         <p><b>Aviso:</b> aumentos drásticos são a principal causa de lesões articulares e tendinopatias. Recomendamos uma progressão gradual.</p>
         <div class="acoes">
-          <button class="btn btn-secundario" data-r="reduzir" autofocus>Vou reduzir</button>
+          <button class="btn btn-fantasma" data-r="reduzir" autofocus>Vou reduzir</button>
           <button class="btn btn-primario" data-r="manter">Manter carga</button>
         </div>`, 'modal-alerta');
       m.el.addEventListener('click', (e) => {
@@ -165,7 +178,7 @@
         inputCarga.value = sugerida;
         inputCarga.dispatchEvent(new Event('input', { bubbles: true }));
         inputCarga.focus();
-        toast(`Sugestão: ${num(sugerida, 1)}kg (+10%). Ajuste e salve.`);
+        toast(`Sugestão: ${num(sugerida, 1)} kg (+10%). Ajuste e salve.`);
         return;
       }
       confirmar = true;
@@ -191,7 +204,7 @@
 
     item.registro = r.dados;
     card.classList.add('salvo');
-    botao.textContent = '✓ Salvo';
+    botao.innerHTML = rotuloSalvar(true);
     card.querySelector('[data-aviso]').hidden = true;
     toast(r.mensagem);   // Msg10
   }
@@ -208,18 +221,18 @@
     const carga = item.registro?.carga_utilizada ?? (cargaDigitada !== '' ? Number(cargaDigitada) : null);
 
     const m = Corpus.abrirModal(`
-      <h2>🚨 Registrar desconforto</h2>
-      <p>Informe o local e a intensidade da dor sentida em <b>${esc(item.nome)}</b>${carga != null ? ` com <b>${num(carga, 1)}kg</b>` : ''}. O relato fica no seu histórico.</p>
+      <h2>${icone.alerta} Registrar desconforto</h2>
+      <p>Informe o local e a intensidade da dor sentida em <b>${esc(item.nome)}</b>${carga != null ? ` com <b>${num(carga, 1)} kg</b>` : ''}. O relato fica no seu histórico.</p>
       <form class="form" id="formDor" novalidate>
         <div class="campo">
-          <label for="local" class="sr-only">Local da dor</label>
+          <label for="local">Local da dor</label>
           <select id="local" required>
             <option value="" selected disabled>Onde doeu?</option>
             ${LOCAIS.map((l) => `<option>${l}</option>`).join('')}
           </select>
         </div>
         <div class="campo">
-          <label for="tipo" class="sr-only">Tipo de desconforto</label>
+          <label for="tipo">Tipo de desconforto</label>
           <select id="tipo" required>
             ${TIPOS.map((t) => `<option>${t}</option>`).join('')}
           </select>
@@ -229,11 +242,11 @@
           <input type="range" id="intensidade" min="1" max="10" value="5">
         </div>
         <div class="campo">
-          <label for="obs" class="sr-only">Observações</label>
-          <textarea id="obs" maxlength="1000" placeholder="Observações (opcional)"></textarea>
+          <label for="obs">Observações (opcional)</label>
+          <textarea id="obs" maxlength="1000" placeholder="Ex.: senti na última série"></textarea>
         </div>
         <div class="acoes">
-          <button class="btn btn-secundario" type="button" data-cancelar>Cancelar</button>
+          <button class="btn btn-fantasma" type="button" data-cancelar>Cancelar</button>
           <button class="btn btn-perigo" type="submit">Salvar relato</button>
         </div>
       </form>`, 'modal-perigo');
@@ -268,20 +281,9 @@
   }
 
   /* ---------------------------------------------------------------------------
-     Eventos
+     Finalizar
      ------------------------------------------------------------------------ */
-  raiz.addEventListener('click', (e) => {
-    const card = e.target.closest('.registro');
-    if (!card) return;
-    if (e.target.closest('[data-salvar]')) salvar(card);
-    if (e.target.closest('[data-dor]')) registrarDor(card);
-  });
-
-  raiz.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('.registro input')) salvar(e.target.closest('.registro'));
-  });
-
-  btnFinalizar.addEventListener('click', async () => {
+  async function finalizar() {
     const pendentes = sessao.itens.filter((i) => !i.registro).length;
     const ok = await Corpus.confirmar({
       titulo: 'Finalizar treino?',
@@ -304,16 +306,33 @@
 
     const d = r.dados;
     const m = Corpus.abrirModal(`
-      <h2>🏁 Treino finalizado!</h2>
-      <p>Bom trabalho. Resumo da sessão:</p>
-      <div class="indicadores card">
-        <div><b>${d.duracao_min}min</b><span>Duração</span></div>
+      <h2>${icone.bandeira} Treino finalizado</h2>
+      <p>Bom trabalho! Resumo da sessão:</p>
+      <div class="card indicadores">
+        <div><b>${d.duracao_min} min</b><span>Duração</span></div>
         <div><b>${num(d.volume_total)}</b><span>Kg movidos</span></div>
         <div><b>${num(d.calorias_estimadas)}</b><span>Kcal est.</span></div>
       </div>
       <a class="btn btn-primario btn-bloco" href="evolucao.html">Ver minha evolução</a>`);
     m.fundo.addEventListener('fechado', () => location.replace('evolucao.html'));
+  }
+
+  /* ---------------------------------------------------------------------------
+     Eventos
+     ------------------------------------------------------------------------ */
+  raiz.addEventListener('click', (e) => {
+    if (e.target.closest('[data-finalizar]')) { finalizar(); return; }
+    const card = e.target.closest('.registro');
+    if (!card) return;
+    if (e.target.closest('[data-salvar]')) salvar(card);
+    if (e.target.closest('[data-dor]')) registrarDor(card);
   });
+
+  raiz.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('.registro input')) salvar(e.target.closest('.registro'));
+  });
+
+  btnFinalizar.addEventListener('click', finalizar);
 
   carregar();
 })();

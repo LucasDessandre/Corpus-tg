@@ -11,11 +11,21 @@
   <link rel="stylesheet" href="assets/css/corpus.css">
 </head>
 <body>
-  <div class="app">
-    <main class="conteudo" id="conteudo">
-      <p class="carregando">Carregando evolução…</p>
-    </main>
-  </div>
+  <main class="pagina">
+    <div class="wrap">
+      <header class="cabecalho-pagina">
+        <div>
+          <p class="sobretitulo">Evolução</p>
+          <h1>Seu histórico de treinos</h1>
+          <p class="descricao">Acompanhe a consistência semanal, a progressão de carga em cada exercício e os treinos concluídos.</p>
+        </div>
+        <div class="cabecalho-acoes">
+          <button class="btn btn-secundario" id="exportar" type="button">Exportar planilha</button>
+        </div>
+      </header>
+      <div id="conteudo"><p class="carregando">Carregando evolução…</p></div>
+    </div>
+  </main>
 
   <script src="assets/js/corpus.js"></script>
   <script src="assets/js/paginas/evolucao.js"></script>

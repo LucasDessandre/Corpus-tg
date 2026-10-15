@@ -3,8 +3,8 @@
    Carregado por todas as telas antes do script da página. Reúne:
      • cliente da API (fetch com tratamento de erro)
      • controle de sessão (redireciona para o login quando expira)
-     • casca da tela (topo + navegação inferior)
-     • utilidades: toast, modais, formatação, vídeo
+     • casca do site: barra superior, gaveta mobile e rodapé
+     • utilidades: ícones, toast, modais, formatação, vídeo
      • RF 7: cálculo de gasto calórico
    ============================================================================= */
 
@@ -28,11 +28,16 @@ const Corpus = (() => {
       opcoes.body = JSON.stringify(corpo);
     }
 
+    /* Aberta como arquivo (duplo clique no .html), a página não alcança o PHP */
+    if (location.protocol === 'file:') {
+      return { ok: false, status: 0, erro: 'Abra o sistema pelo endereço http://localhost/Corpus/ (com o Apache ligado), e não pelo arquivo .html direto.' };
+    }
+
     let resposta;
     try {
       resposta = await fetch(API + caminho, opcoes);
     } catch (e) {
-      return { ok: false, status: 0, erro: 'Sem conexão com o servidor. Verifique se o Apache está rodando.' };
+      return { ok: false, status: 0, erro: 'Sem conexão com o servidor. Verifique se o Apache está rodando no XAMPP.' };
     }
 
     let json = null;
@@ -63,10 +68,12 @@ const Corpus = (() => {
     location.replace('login.html');
   }
 
-  /* Confirma no servidor que há usuário logado; senão, vai para o login. */
+  /* Confirma no servidor que há usuário logado; senão, vai para o login.
+     Também preenche o nome do usuário na barra superior. */
   async function exigirLogin() {
     const r = await api.get('auth.php?acao=sessao');
     if (!r.ok) { irParaLogin(); throw new Error('não autenticado'); }
+    preencherUsuario(r.dados);
     return r.dados;
   }
 
@@ -93,64 +100,139 @@ const Corpus = (() => {
      Ícones (SVG em linha, herdam a cor do texto)
      ------------------------------------------------------------------------ */
   const svg = (d, extra = '') =>
-    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
+    `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 
   const icone = {
-    usuario:  svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/>'),
-    sino:     svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
-    busca:    svg('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'),
-    lixeira:  svg('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'),
-    baixar:   svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'),
-    engrenagem: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
-    mais:     svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.6"'),
-    play:     '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
-    seta:     svg('<path d="m6 9 6 6 6-6"/>', 'stroke-width="2.4"'),
-    chevron:  svg('<path d="m9 18 6-6-6-6"/>'),
-    salvar:   svg('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'),
-    email:    svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
-    cadeado:  svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
-    nivel:    svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
-    relogio:  svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
-    peso:     svg('<path d="M6 4v16M18 4v16M3 8v8M21 8v8M6 12h12"/>'),
-    pulso:    svg('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
-    ajuda:    svg('<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>'),
-    sair:     svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
+    usuario:    svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/>'),
+    busca:      svg('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'),
+    lixeira:    svg('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'),
+    baixar:     svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'),
+    mais:       svg('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.5"'),
+    play:       '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+    chevron:    svg('<path d="m9 18 6-6-6-6"/>'),
+    cima:       svg('<path d="m18 15-6-6-6 6"/>', 'stroke-width="2.4"'),
+    baixo:      svg('<path d="m6 9 6 6 6-6"/>', 'stroke-width="2.4"'),
+    seta:       svg('<path d="M5 12h14M12 5l7 7-7 7"/>'),
+    voltar:     svg('<path d="M19 12H5M12 19l-7-7 7-7"/>'),
+    fechar:     svg('<path d="M18 6 6 18M6 6l12 12"/>'),
+    menu:       svg('<path d="M3 6h18M3 12h18M3 18h18"/>'),
+    check:      svg('<path d="M20 6 9 17l-5-5"/>', 'stroke-width="2.6"'),
+    salvar:     svg('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'),
+    email:      svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+    cadeado:    svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+    nivel:      svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+    relogio:    svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    peso:       svg('<path d="M6 5v14M18 5v14M3 9v6M21 9v6M6 12h12"/>'),
+    calendario: svg('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+    fogo:       svg('<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'),
+    alerta:     svg('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>'),
+    dica:       svg('<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/>'),
+    lista:      svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+    grafico:    svg('<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>'),
+    livro:      svg('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'),
+    pulso:      svg('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
+    ajuda:      svg('<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>'),
+    sair:       svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
+    bandeira:   svg('<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>'),
+    escudo:     svg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'),
   };
 
   /* ---------------------------------------------------------------------------
-     Casca: topo e navegação inferior
+     Casca do site: barra superior, gaveta (celular) e rodapé
      ------------------------------------------------------------------------ */
   const NAV = [
-    { href: 'index.html',      rotulo: 'Início',     ico: '🏠' },
-    { href: 'biblioteca.html', rotulo: 'Biblioteca', ico: '📚' },
-    { href: 'meu-treino.html', rotulo: 'Meu Treino', ico: '📅' },
-    { href: 'evolucao.html',   rotulo: 'Evolução',   ico: '📊' },
-    { href: 'perfil.html',     rotulo: 'Perfil',     ico: '👤' },
+    { href: 'index.html',      rotulo: 'Início' },
+    { href: 'biblioteca.html', rotulo: 'Biblioteca' },
+    { href: 'meu-treino.html', rotulo: 'Meu Treino' },
+    { href: 'evolucao.html',   rotulo: 'Evolução' },
   ];
 
   const LOGO = `<a class="logo" href="index.html" aria-label="Corpus — início">
       <span class="logo-marca">CO<i>RPUS</i></span><span class="logo-beta">Beta</span>
     </a>`;
 
-  /* `acoes`: HTML dos botões do canto direito do topo. */
-  function montarCasca({ ativa, acoes = '', nav = true } = {}) {
+  function montarCasca({ ativa } = {}) {
+    const atual = (href) => (href === ativa ? ' aria-current="page"' : '');
+
     const topo = document.createElement('header');
     topo.className = 'topo';
-    topo.innerHTML = `${LOGO}<div class="topo-acoes">${acoes}</div>`;
-    const app = document.querySelector('.app');
-    app.prepend(topo);
+    topo.innerHTML = `
+      <div class="wrap">
+        ${LOGO}
+        <nav class="menu" aria-label="Navegação principal">
+          ${NAV.map((n) => `<a href="${n.href}"${atual(n.href)}>${n.rotulo}</a>`).join('')}
+        </nav>
+        <div class="topo-acoes">
+          <a class="chip-usuario" id="chipUsuario" href="perfil.html"${atual('perfil.html')} aria-label="Minha conta">
+            <span class="av" aria-hidden="true">${icone.usuario}</span><span class="nome">Minha conta</span>
+          </a>
+          <button class="btn-icone burger" id="burger" type="button" aria-expanded="false" aria-controls="gaveta" aria-label="Abrir menu">${icone.menu}</button>
+        </div>
+      </div>`;
 
-    if (nav) {
-      const navEl = document.createElement('nav');
-      navEl.className = 'nav-inferior';
-      navEl.setAttribute('aria-label', 'Navegação principal');
-      navEl.innerHTML = NAV.map((n) =>
-        `<a href="${n.href}"${n.href === ativa ? ' aria-current="page"' : ''}>
-           <span class="ico" aria-hidden="true">${n.ico}</span>${n.rotulo}
-         </a>`).join('');
-      document.body.appendChild(navEl);
-    }
+    const gaveta = document.createElement('nav');
+    gaveta.className = 'gaveta';
+    gaveta.id = 'gaveta';
+    gaveta.setAttribute('aria-label', 'Menu');
+    gaveta.innerHTML = `
+      <div class="wrap">
+        ${NAV.map((n) => `<a href="${n.href}"${atual(n.href)}>${n.rotulo}</a>`).join('')}
+        <a href="perfil.html"${atual('perfil.html')}>Minha conta</a>
+        <button type="button" data-sair>Sair da conta</button>
+      </div>`;
+
+    const rodape = document.createElement('footer');
+    rodape.className = 'rodape';
+    rodape.innerHTML = `
+      <div class="wrap">
+        <div class="rodape-colunas">
+          <div class="rodape-marca">
+            <span class="logo-marca">CO<i>RPUS</i></span>
+            <p>Plataforma web de apoio a praticantes de musculação, com foco na prevenção de lesões e na prática segura e autônoma.</p>
+          </div>
+          <div>
+            <h4>Navegação</h4>
+            <ul>
+              ${NAV.map((n) => `<li><a href="${n.href}">${n.rotulo}</a></li>`).join('')}
+              <li><a href="perfil.html">Minha conta</a></li>
+            </ul>
+          </div>
+          <div>
+            <h4>O projeto</h4>
+            <ul>
+              <li>Trabalho de Graduação — 2026</li>
+              <li>Fatec Araçatuba</li>
+              <li>Análise e Desenvolvimento de Sistemas</li>
+            </ul>
+          </div>
+        </div>
+        <p class="aviso-rodape"><b>Aviso:</b> o conteúdo do Corpus tem finalidade educativa e não substitui a avaliação de um profissional de educação física ou de saúde. Em caso de dor persistente, interrompa o exercício e procure orientação.</p>
+        <div class="rodape-fim">
+          <span>© 2026 Corpus — Treine certo, evolua sempre.</span>
+          <span>Heitor Scavassa Barbosa · Lucas Grauth Dessandre</span>
+        </div>
+      </div>`;
+
+    document.body.prepend(gaveta);
+    document.body.prepend(topo);
+    document.body.appendChild(rodape);
+
+    const burger = topo.querySelector('#burger');
+    burger.addEventListener('click', () => {
+      const aberta = gaveta.classList.toggle('aberta');
+      burger.setAttribute('aria-expanded', String(aberta));
+      burger.innerHTML = aberta ? icone.fechar : icone.menu;
+    });
+    gaveta.querySelector('[data-sair]').addEventListener('click', sair);
+
     return topo;
+  }
+
+  function preencherUsuario(u) {
+    const chip = document.getElementById('chipUsuario');
+    if (!chip || !u) return;
+    chip.querySelector('.av').textContent = iniciais(u.nome_usuario);
+    chip.querySelector('.nome').textContent = u.nome_usuario.split(' ')[0];
   }
 
   /* ---------------------------------------------------------------------------
@@ -208,7 +290,7 @@ const Corpus = (() => {
         <h2>${titulo}</h2>
         <p>${texto}</p>
         <div class="acoes">
-          <button class="btn btn-secundario" data-r="nao">${esc(cancelar)}</button>
+          <button class="btn btn-fantasma" data-r="nao">${esc(cancelar)}</button>
           <button class="btn ${perigo ? 'btn-perigo' : 'btn-primario'}" data-r="sim">${esc(ok)}</button>
         </div>`, classe);
       m.el.addEventListener('click', (e) => {
@@ -308,7 +390,7 @@ const Corpus = (() => {
   function miniatura(ex) {
     return ex.url_thumb
       ? `<span class="mini"><img src="${esc(ex.url_thumb)}" alt="" loading="lazy"></span>`
-      : '<span class="mini" aria-hidden="true">🏋️</span>';
+      : `<span class="mini" aria-hidden="true">${icone.peso}</span>`;
   }
 
   return {

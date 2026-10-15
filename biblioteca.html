@@ -4,36 +4,56 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#08090D">
-  <title>Corpus — Biblioteca</title>
+  <title>Corpus — Biblioteca de exercícios</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="assets/css/corpus.css">
 </head>
 <body>
-  <div class="app">
-    <main class="conteudo">
-      <div class="busca" id="busca" hidden>
-        <label class="sr-only" for="q">Buscar exercício</label>
-        <input type="text" id="q" placeholder="Buscar por nome, músculo ou equipamento" autocomplete="off">
+  <main class="pagina">
+    <div class="wrap">
+      <header class="cabecalho-pagina" id="cabecalho">
+        <div>
+          <p class="sobretitulo">Biblioteca</p>
+          <h1>Exercícios com orientação técnica</h1>
+          <p class="descricao">Veja a execução correta em vídeo, o passo a passo e os alertas de segurança de cada movimento antes de colocar carga.</p>
+        </div>
+      </header>
+
+      <!-- Catálogo -->
+      <div class="grade-biblioteca" id="catalogo">
+        <aside class="filtros">
+          <div class="busca" id="busca">
+            <label class="sr-only" for="q">Buscar exercício</label>
+            <input type="search" id="q" placeholder="Buscar exercício ou músculo" autocomplete="off">
+          </div>
+          <div>
+            <p class="rotulo" style="margin: 0 0 10px 14px">Grupo muscular</p>
+            <div class="lista-grupos" id="grupos" role="toolbar" aria-label="Filtrar por grupo muscular"></div>
+          </div>
+        </aside>
+
+        <section>
+          <div class="barra-lista">
+            <p class="contador" id="contador" aria-live="polite"></p>
+            <label class="ordenar">Ordenar por
+              <select id="ordem">
+                <option value="nome">Nome</option>
+                <option value="nivel">Nível</option>
+                <option value="grupo">Grupo muscular</option>
+                <option value="risco">Mais alertas críticos</option>
+              </select>
+            </label>
+          </div>
+          <div class="grade-cards" id="lista"><p class="carregando">Carregando biblioteca…</p></div>
+        </section>
       </div>
 
-      <section>
-        <h1 class="rotulo">Grupo muscular</h1>
-        <div class="chips" id="grupos" role="toolbar" aria-label="Filtrar por grupo muscular"></div>
-      </section>
-
-      <section>
-        <div class="linha-titulo">
-          <p class="contador" id="contador" aria-live="polite"></p>
-          <button class="btn btn-secundario btn-mini" id="ordenar" type="button">Ordenar: Nome</button>
-        </div>
-        <div class="lista-biblioteca" id="lista">
-          <p class="carregando">Carregando biblioteca…</p>
-        </div>
-      </section>
-    </main>
-  </div>
+      <!-- Ficha do exercício -->
+      <div id="ficha" hidden></div>
+    </div>
+  </main>
 
   <script src="assets/js/corpus.js"></script>
   <script src="assets/js/paginas/biblioteca.js"></script>
