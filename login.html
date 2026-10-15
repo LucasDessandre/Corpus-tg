@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08090D">
+  <title>Corpus — Login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="assets/css/corpus.css">
+</head>
+<body>
+  <main class="auth">
+    <div class="auth-caixa">
+      <div class="auth-topo">
+        <span class="logo-marca">CO<i>RPUS</i></span>
+        <p>Bem-vindo de volta! Faça login para acessar seu treino e evolução.</p>
+      </div>
+
+      <form class="form" id="form" novalidate>
+        <div class="erro-form" id="erro" role="alert" hidden></div>
+
+        <div class="campo compacto">
+          <label for="email">E-mail</label>
+          <div class="entrada" data-icone="email">
+            <input type="email" id="email" name="email" placeholder="Seu e-mail" autocomplete="email" required>
+          </div>
+        </div>
+
+        <div class="campo compacto">
+          <label for="senha">Senha</label>
+          <div class="entrada" data-icone="cadeado">
+            <input type="password" id="senha" name="senha" placeholder="Sua senha" autocomplete="current-password" required>
+          </div>
+        </div>
+
+        <button class="btn btn-primario btn-bloco" type="submit" id="entrar">Entrar</button>
+      </form>
+
+      <p class="auth-rodape">Ainda não tem conta? <a href="cadastro.html">Criar Conta</a></p>
+    </div>
+  </main>
+
+  <script src="assets/js/corpus.js"></script>
+  <script src="assets/js/paginas/auth.js"></script>
+</body>
+</html>

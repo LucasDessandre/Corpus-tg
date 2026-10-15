@@ -1,0 +1,5 @@
+# Arquivos internos da API (configuração e funções) não podem ser abertos
+# diretamente pelo navegador.
+<FilesMatch "^(_.*|config)\.php$">
+    Require all denied
+</FilesMatch>

@@ -1,0 +1,319 @@
+/* =============================================================================
+   Acompanhamento do treino em andamento
+     RF 10  registro de carga com análise de progressão: aumento acima de 30%
+            sobre a última carga abre o alerta "Aumento Abrupto de Carga"
+     RF 9   botão "Senti dor" → registro do desconforto vinculado à carga
+   ============================================================================= */
+
+(async () => {
+  'use strict';
+
+  const { api, esc, num, toast } = Corpus;
+
+  const LIMITE_AUMENTO = 0.30;   // o mesmo valor de api/_funcoes.php
+
+  const topo = Corpus.montarCasca({ nav: false, acoes: '<span class="cronometro" id="cronometro" aria-label="Tempo de treino">00:00</span>' });
+  topo.querySelector('.logo-beta').remove();
+
+  await Corpus.exigirLogin();
+
+  const raiz = document.getElementById('conteudo');
+  const btnFinalizar = document.getElementById('finalizar');
+  const idSessao = Number(new URLSearchParams(location.search).get('sessao'));
+
+  let sessao = null;
+
+  /* ---------------------------------------------------------------------------
+     Carregamento
+     ------------------------------------------------------------------------ */
+  async function carregar() {
+    if (!idSessao) { location.replace('meu-treino.html'); return; }
+    const r = await api.get(`sessoes.php?id=${idSessao}`);
+    if (!r.ok) {
+      raiz.innerHTML = `<div class="vazio"><b>Treino não encontrado</b>${esc(r.erro)}<br><a class="btn btn-primario" href="index.html">Voltar ao início</a></div>`;
+      return;
+    }
+    sessao = r.dados;
+
+    if (sessao.status !== 'Em andamento') {
+      raiz.innerHTML = `<div class="vazio"><b>Este treino já foi finalizado</b>Confira o resultado na tela de evolução.<br><a class="btn btn-primario" href="evolucao.html">Ver evolução</a></div>`;
+      document.querySelector('.rodape-fixo').hidden = true;
+      return;
+    }
+
+    iniciarCronometro(sessao.segundos_decorridos);
+    render();
+    btnFinalizar.disabled = false;
+  }
+
+  function render() {
+    raiz.innerHTML = `
+      <h1 class="titulo-pagina">Registre suas cargas</h1>
+      <p class="ajuda" style="margin-top:-12px">${esc(sessao.nome_treino)}</p>
+      ${sessao.itens.length ? sessao.itens.map(cardHTML).join('') : '<div class="vazio"><b>Treino sem exercícios</b>O treino desta sessão foi excluído ou esvaziado.</div>'}`;
+  }
+
+  function cardHTML(item) {
+    const ultima = item.ultima_carga?.carga_utilizada;
+    const reg = item.registro;
+    return `
+      <article class="card registro${reg ? ' salvo' : ''}" data-id="${item.id_exercicio}">
+        <div class="registro-topo">
+          <div>
+            <h3>${esc(item.nome)}</h3>
+            <small>Meta: ${item.numero_series} séries de ${item.numero_repeticoes} reps • Última carga: ${ultima != null ? num(ultima, 1) + 'kg' : '—'}</small>
+          </div>
+          <button class="btn-dor" type="button" data-dor>⚠ Senti dor</button>
+        </div>
+        <div class="registro-campos">
+          <div class="campo compacto">
+            <label for="carga-${item.id_exercicio}">Carga (kg)</label>
+            <input type="number" id="carga-${item.id_exercicio}" data-carga inputmode="decimal" min="0" max="1000" step="0.5"
+                   placeholder="${ultima != null ? num(ultima, 1) : '0'}" value="${reg ? reg.carga_utilizada : ''}">
+          </div>
+          <div class="campo compacto">
+            <label for="reps-${item.id_exercicio}">Reps feitas</label>
+            <input type="number" id="reps-${item.id_exercicio}" data-reps inputmode="numeric" min="0" max="200"
+                   value="${reg ? reg.repeticoes_feitas : item.numero_repeticoes}">
+          </div>
+          <button class="btn btn-primario btn-salvar" type="button" data-salvar>${reg ? '✓ Salvo' : '✓ Salvar'}</button>
+        </div>
+        <p class="aviso-carga" data-aviso hidden></p>
+      </article>`;
+  }
+
+  const itemDoCard = (card) => sessao.itens.find((i) => i.id_exercicio === Number(card.dataset.id));
+
+  /* ---------------------------------------------------------------------------
+     Cronômetro
+     ------------------------------------------------------------------------ */
+  function iniciarCronometro(segundosIniciais) {
+    const el = document.getElementById('cronometro');
+    const inicio = Date.now() - segundosIniciais * 1000;
+    const tique = () => {
+      const s = Math.floor((Date.now() - inicio) / 1000);
+      const h = Math.floor(s / 3600);
+      const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      el.textContent = h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    };
+    tique();
+    setInterval(tique, 1000);
+  }
+
+  /* ---------------------------------------------------------------------------
+     RF 10 — análise de progressão em tempo real
+     ------------------------------------------------------------------------ */
+  function aumento(item, carga) {
+    const ultima = item.ultima_carga?.carga_utilizada;
+    if (!ultima || ultima <= 0 || !(carga > 0)) return null;
+    const a = (carga - ultima) / ultima;
+    return a > LIMITE_AUMENTO ? a : null;
+  }
+
+  /* Aviso discreto enquanto digita; o modal aparece ao salvar */
+  raiz.addEventListener('input', (e) => {
+    const card = e.target.closest('.registro');
+    if (!card) return;
+    card.classList.remove('salvo');
+    card.querySelector('[data-salvar]').textContent = '✓ Salvar';
+
+    if (e.target.matches('[data-carga]')) {
+      const a = aumento(itemDoCard(card), Number(e.target.value));
+      const aviso = card.querySelector('[data-aviso]');
+      aviso.hidden = a === null;
+      if (a !== null) aviso.textContent = `⚠ +${Math.round(a * 100)}% em relação à última carga. Progrida com cautela.`;
+    }
+  });
+
+  function alertaSobrecarga(percentual) {
+    return new Promise((resolve) => {
+      let escolha = 'reduzir';
+      const m = Corpus.abrirModal(`
+        <h2>⚠️ Aumento Abrupto de Carga</h2>
+        <p>Você está tentando aumentar a carga em <b>${Math.round(percentual)}%</b> em relação ao treino anterior (o limite seguro é 30%).</p>
+        <p><b>Aviso:</b> aumentos drásticos são a principal causa de lesões articulares e tendinopatias. Recomendamos uma progressão gradual.</p>
+        <div class="acoes">
+          <button class="btn btn-secundario" data-r="reduzir" autofocus>Vou reduzir</button>
+          <button class="btn btn-primario" data-r="manter">Manter carga</button>
+        </div>`, 'modal-alerta');
+      m.el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-r]');
+        if (!b) return;
+        escolha = b.dataset.r;
+        m.fechar();
+      });
+      m.fundo.addEventListener('fechado', () => resolve(escolha));
+    });
+  }
+
+  async function salvar(card, confirmar = false) {
+    const item = itemDoCard(card);
+    const inputCarga = card.querySelector('[data-carga]');
+    const carga = inputCarga.value === '' ? NaN : Number(inputCarga.value);
+    const reps = Number(card.querySelector('[data-reps]').value);
+
+    if (!(carga >= 0)) { toast('Informe a carga utilizada.', 'erro'); inputCarga.focus(); return; }
+    if (!(reps >= 0)) { toast('Informe as repetições feitas.', 'erro'); return; }
+
+    /* Cenário alternativo A: carga desproporcional → alerta antes de salvar */
+    const a = aumento(item, carga);
+    if (a !== null && !confirmar) {
+      const escolha = await alertaSobrecarga(a * 100);
+      if (escolha === 'reduzir') {
+        const sugerida = Math.round(item.ultima_carga.carga_utilizada * 1.1 * 2) / 2;   // +10%, múltiplo de 0,5
+        inputCarga.value = sugerida;
+        inputCarga.dispatchEvent(new Event('input', { bubbles: true }));
+        inputCarga.focus();
+        toast(`Sugestão: ${num(sugerida, 1)}kg (+10%). Ajuste e salve.`);
+        return;
+      }
+      confirmar = true;
+    }
+
+    const botao = card.querySelector('[data-salvar]');
+    botao.disabled = true;
+    const r = await api.post('cargas.php', {
+      id_sessao: idSessao, id_exercicio: item.id_exercicio,
+      carga_utilizada: carga, repeticoes_feitas: reps, confirmar_sobrecarga: confirmar,
+    });
+    botao.disabled = false;
+
+    if (!r.ok) {
+      /* A API também valida: se o alerta passou batido aqui, ela devolve 409 */
+      if (r.alerta_sobrecarga) {
+        item.ultima_carga = { carga_utilizada: r.carga_anterior };
+        return salvar(card, false);
+      }
+      toast(r.erro, 'erro');
+      return;
+    }
+
+    item.registro = r.dados;
+    card.classList.add('salvo');
+    botao.textContent = '✓ Salvo';
+    card.querySelector('[data-aviso]').hidden = true;
+    toast(r.mensagem);   // Msg10
+  }
+
+  /* ---------------------------------------------------------------------------
+     RF 9 — Registrar desconforto
+     ------------------------------------------------------------------------ */
+  const LOCAIS = ['Ombro', 'Cotovelo', 'Punho', 'Pescoço', 'Coluna lombar', 'Coluna torácica', 'Peitoral', 'Quadril', 'Joelho', 'Tornozelo', 'Outro'];
+  const TIPOS = ['Dor aguda (pontada)', 'Dor muscular', 'Desconforto articular', 'Formigamento', 'Estalo com dor'];
+
+  function registrarDor(card) {
+    const item = itemDoCard(card);
+    const cargaDigitada = card.querySelector('[data-carga]').value;
+    const carga = item.registro?.carga_utilizada ?? (cargaDigitada !== '' ? Number(cargaDigitada) : null);
+
+    const m = Corpus.abrirModal(`
+      <h2>🚨 Registrar desconforto</h2>
+      <p>Informe o local e a intensidade da dor sentida em <b>${esc(item.nome)}</b>${carga != null ? ` com <b>${num(carga, 1)}kg</b>` : ''}. O relato fica no seu histórico.</p>
+      <form class="form" id="formDor" novalidate>
+        <div class="campo">
+          <label for="local" class="sr-only">Local da dor</label>
+          <select id="local" required>
+            <option value="" selected disabled>Onde doeu?</option>
+            ${LOCAIS.map((l) => `<option>${l}</option>`).join('')}
+          </select>
+        </div>
+        <div class="campo">
+          <label for="tipo" class="sr-only">Tipo de desconforto</label>
+          <select id="tipo" required>
+            ${TIPOS.map((t) => `<option>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div class="campo">
+          <label for="intensidade">Intensidade da dor (1 a 10): <span class="intensidade-valor" id="valorDor">5</span></label>
+          <input type="range" id="intensidade" min="1" max="10" value="5">
+        </div>
+        <div class="campo">
+          <label for="obs" class="sr-only">Observações</label>
+          <textarea id="obs" maxlength="1000" placeholder="Observações (opcional)"></textarea>
+        </div>
+        <div class="acoes">
+          <button class="btn btn-secundario" type="button" data-cancelar>Cancelar</button>
+          <button class="btn btn-perigo" type="submit">Salvar relato</button>
+        </div>
+      </form>`, 'modal-perigo');
+
+    const f = m.el.querySelector('#formDor');
+    f.intensidade.addEventListener('input', () => { m.el.querySelector('#valorDor').textContent = f.intensidade.value; });
+    m.el.querySelector('[data-cancelar]').addEventListener('click', m.fechar);
+
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!f.local.value) { toast('Selecione onde doeu.', 'erro'); f.local.focus(); return; }
+      const r = await api.post('lesoes.php', {
+        local_lesao: f.local.value,
+        tipo_desconforto: f.tipo.value,
+        intensidade_dor: Number(f.intensidade.value),
+        observacoes: f.obs.value.trim() || null,
+        id_exercicio: item.id_exercicio,
+        carga_relacionada: carga,
+        id_registro_carga: item.registro?.id_registro_carga ?? null,
+      });
+      if (!r.ok) { toast(r.erro || 'Erro ao processar o relato de sintoma.', 'erro'); return; }  // Msg9
+      m.fechar();
+      toast(r.mensagem);                                                                         // Msg9
+      if (Number(f.intensidade.value) >= 7) {
+        Corpus.confirmar({
+          titulo: 'Dor intensa',
+          texto: 'Interrompa este exercício. Se a dor persistir, procure um profissional de saúde antes de voltar a treinar esta região.',
+          ok: 'Entendi', cancelar: 'Fechar',
+        });
+      }
+    });
+  }
+
+  /* ---------------------------------------------------------------------------
+     Eventos
+     ------------------------------------------------------------------------ */
+  raiz.addEventListener('click', (e) => {
+    const card = e.target.closest('.registro');
+    if (!card) return;
+    if (e.target.closest('[data-salvar]')) salvar(card);
+    if (e.target.closest('[data-dor]')) registrarDor(card);
+  });
+
+  raiz.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('.registro input')) salvar(e.target.closest('.registro'));
+  });
+
+  btnFinalizar.addEventListener('click', async () => {
+    const pendentes = sessao.itens.filter((i) => !i.registro).length;
+    const ok = await Corpus.confirmar({
+      titulo: 'Finalizar treino?',
+      texto: pendentes
+        ? `${pendentes} exercício${pendentes > 1 ? 's' : ''} ainda sem carga salva. Só os exercícios salvos entram no histórico.`
+        : 'Suas cargas serão somadas ao histórico de evolução.',
+      ok: 'Finalizar',
+    });
+    if (!ok) return;
+
+    btnFinalizar.disabled = true;
+    const r = await api.post('sessoes.php?acao=finalizar', { id_sessao: idSessao });
+    if (!r.ok) { btnFinalizar.disabled = false; toast(r.erro, 'erro'); return; }
+
+    if (r.dados.descartada) {
+      toast(r.mensagem);
+      setTimeout(() => location.replace('index.html'), 1200);
+      return;
+    }
+
+    const d = r.dados;
+    const m = Corpus.abrirModal(`
+      <h2>🏁 Treino finalizado!</h2>
+      <p>Bom trabalho. Resumo da sessão:</p>
+      <div class="indicadores card">
+        <div><b>${d.duracao_min}min</b><span>Duração</span></div>
+        <div><b>${num(d.volume_total)}</b><span>Kg movidos</span></div>
+        <div><b>${num(d.calorias_estimadas)}</b><span>Kcal est.</span></div>
+      </div>
+      <a class="btn btn-primario btn-bloco" href="evolucao.html">Ver minha evolução</a>`);
+    m.fundo.addEventListener('fechado', () => location.replace('evolucao.html'));
+  });
+
+  carregar();
+})();

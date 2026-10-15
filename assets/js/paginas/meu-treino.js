@@ -1,0 +1,323 @@
+/* =============================================================================
+   Meu Treino — montagem de treino personalizado (RF 8) com estimativa de
+   duração e gasto calórico em tempo real (RF 7).
+   ============================================================================= */
+
+(async () => {
+  'use strict';
+
+  const { api, esc, num, icone, nivelClasse, miniatura, toast, treinoAtual } = Corpus;
+
+  Corpus.montarCasca({
+    ativa: 'meu-treino.html',
+    acoes: `<button class="btn-icone" id="excluir" aria-label="Excluir este treino">${icone.lixeira}</button>`,
+  });
+
+  const usuario = await Corpus.exigirLogin();
+  const raiz = document.getElementById('conteudo');
+
+  const estado = {
+    treinos: [],
+    atual: null,       // cópia editável do treino selecionado
+    peso: usuario.peso_kg ? Number(usuario.peso_kg) : '',
+    alterado: false,
+  };
+
+  /* ---------------------------------------------------------------------------
+     Dados
+     ------------------------------------------------------------------------ */
+  async function carregar(selecionar) {
+    const r = await api.get('treinos.php');
+    if (!r.ok) { raiz.innerHTML = `<div class="vazio"><b>Ops!</b>${esc(r.erro)}</div>`; return; }
+    estado.treinos = r.dados;
+
+    const id = selecionar ?? treinoAtual.get();
+    const escolhido = estado.treinos.find((t) => t.id_treino === id) || estado.treinos[estado.treinos.length - 1];
+    abrir(escolhido || novoTreino());
+  }
+
+  function novoTreino() {
+    return { id_treino: null, nome: '', itens: [] };
+  }
+
+  function abrir(treino) {
+    estado.atual = structuredClone(treino);
+    estado.alterado = false;
+    if (treino.id_treino) treinoAtual.set(treino.id_treino);
+    render();
+  }
+
+  function marcarAlterado() {
+    estado.alterado = true;
+  }
+
+  /* ---------------------------------------------------------------------------
+     Cálculos (RF 7)
+     ------------------------------------------------------------------------ */
+  function estimar(item) {
+    return Corpus.calorias({
+      met: item.met, peso: estado.peso,
+      series: item.numero_series, reps: item.numero_repeticoes, descanso: item.tempo_descanso_seg ?? 90,
+    });
+  }
+
+  function totais() {
+    return estado.atual.itens.reduce((t, i) => {
+      const e = estimar(i);
+      return { min: t.min + e.tempoMin, kcal: t.kcal + e.kcal };
+    }, { min: 0, kcal: 0 });
+  }
+
+  /* ---------------------------------------------------------------------------
+     Render
+     ------------------------------------------------------------------------ */
+  function render() {
+    const t = estado.atual;
+    raiz.innerHTML = `
+      ${estado.treinos.length ? `
+        <div class="chips" id="treinos" role="toolbar" aria-label="Meus treinos">
+          ${estado.treinos.map((x) => `
+            <button class="chip" data-id="${x.id_treino}" aria-pressed="${x.id_treino === t.id_treino}">${esc(x.nome)}</button>`).join('')}
+          <button class="chip" data-id="novo" aria-pressed="${!t.id_treino}">+ Novo</button>
+        </div>` : ''}
+
+      <div class="campo compacto">
+        <label for="nome">Nome do treino</label>
+        <input type="text" id="nome" maxlength="100" placeholder="Ex: Treino A — Peito e Tríceps" value="${esc(t.nome)}">
+      </div>
+
+      <div class="card indicadores" aria-live="polite">
+        <div><b id="totEx"></b><span>Exercícios</span></div>
+        <div><b id="totMin"></b><span>Estimado</span></div>
+        <div><b id="totKcal"></b><span>Kcal est.</span></div>
+      </div>
+
+      <div class="peso-linha">
+        <label for="peso">Seu peso:</label>
+        <span class="entrada-peso"><input type="number" id="peso" min="20" max="400" step="0.1" inputmode="decimal" value="${estado.peso}" placeholder="70"><span>kg</span></span>
+        <small>— para calcular o gasto calórico</small>
+      </div>
+
+      <section>
+        <div class="linha-titulo">
+          <h2 class="rotulo">Exercícios</h2>
+          <button class="btn btn-mini btn-contorno-dica" id="adicionar" type="button">+ Adicionar da Biblioteca</button>
+        </div>
+        <div class="lista-treino" id="itens">${itensHTML()}</div>
+      </section>
+
+      <div class="barra-acoes">
+        <button class="btn btn-secundario" id="salvar" type="button">${icone.salvar} Salvar</button>
+        <button class="btn btn-primario" id="iniciar" type="button"${t.itens.length ? '' : ' disabled'}>${icone.play} Iniciar treino</button>
+      </div>`;
+
+    atualizarTotais();
+  }
+
+  function itensHTML() {
+    const itens = estado.atual.itens;
+    if (!itens.length) {
+      return `<div class="vazio"><b>Nenhum exercício ainda</b>Use "Adicionar da Biblioteca" para montar sua rotina.</div>`;
+    }
+    return itens.map((i, idx) => `
+      <article class="card item-treino" data-idx="${idx}">
+        <div class="item-treino-topo">
+          <div class="ordem">
+            <button type="button" data-mover="-1" aria-label="Mover para cima"${idx === 0 ? ' disabled' : ''}>↑</button>
+            <button type="button" data-mover="1" aria-label="Mover para baixo"${idx === itens.length - 1 ? ' disabled' : ''}>↓</button>
+          </div>
+          ${miniatura(i)}
+          <div class="info">
+            <h3>${esc(i.nome)}</h3>
+            <span class="tags">
+              <span class="tag">${esc(i.grupo)}</span>
+              <span class="tag tag-nivel-${nivelClasse(i.nivel_dificuldade)}">${esc(i.nivel_dificuldade)}</span>
+            </span>
+          </div>
+          <button class="btn-icone" type="button" data-remover aria-label="Remover ${esc(i.nome)}">✕</button>
+        </div>
+        <div class="steppers">
+          ${stepper('Séries', 'numero_series', i.numero_series, 1, 20)}
+          ${stepper('Repetições', 'numero_repeticoes', i.numero_repeticoes, 1, 100)}
+        </div>
+        <p class="kcal-item">🔥 <b data-kcal>~${num(estimar(i).kcal)} kcal</b> estimados neste exercício</p>
+      </article>`).join('');
+  }
+
+  function stepper(rotulo, campo, valor, min, max) {
+    return `
+      <div>
+        <span class="stepper-rotulo">${rotulo}</span>
+        <div class="stepper" data-campo="${campo}" data-min="${min}" data-max="${max}">
+          <button type="button" data-passo="-1" aria-label="Diminuir ${rotulo.toLowerCase()}">−</button>
+          <input type="number" inputmode="numeric" min="${min}" max="${max}" value="${valor}" aria-label="${rotulo}">
+          <button type="button" data-passo="1" aria-label="Aumentar ${rotulo.toLowerCase()}">+</button>
+        </div>
+      </div>`;
+  }
+
+  function atualizarTotais() {
+    const tot = totais();
+    raiz.querySelector('#totEx').textContent = estado.atual.itens.length;
+    raiz.querySelector('#totMin').textContent = `${Math.round(tot.min)}min`;
+    raiz.querySelector('#totKcal').textContent = num(tot.kcal);
+    raiz.querySelectorAll('.item-treino').forEach((card) => {
+      const item = estado.atual.itens[card.dataset.idx];
+      card.querySelector('[data-kcal]').textContent = `~${num(estimar(item).kcal)} kcal`;
+    });
+    raiz.querySelector('#iniciar').disabled = !estado.atual.itens.length;
+  }
+
+  function renderItens() {
+    raiz.querySelector('#itens').innerHTML = itensHTML();
+    atualizarTotais();
+  }
+
+  /* ---------------------------------------------------------------------------
+     Salvar e iniciar
+     ------------------------------------------------------------------------ */
+  async function salvar({ silencioso = false } = {}) {
+    const t = estado.atual;
+    const r = await api.post('treinos.php', {
+      id_treino: t.id_treino,
+      nome: t.nome.trim() || 'Meu Treino',
+      itens: t.itens.map((i) => ({
+        id_exercicio: i.id_exercicio,
+        numero_series: i.numero_series,
+        numero_repeticoes: i.numero_repeticoes,
+        tempo_descanso_seg: i.tempo_descanso_seg ?? 90,
+      })),
+    });
+    if (!r.ok) { toast(r.erro || 'Erro ao salvar o planejamento no banco de dados.', 'erro'); return null; }  // Msg8
+
+    if (!silencioso) toast(r.mensagem);                                                                    // Msg8
+    const salvo = r.dados;
+    const idx = estado.treinos.findIndex((x) => x.id_treino === salvo.id_treino);
+    if (idx >= 0) estado.treinos[idx] = salvo; else estado.treinos.push(salvo);
+    abrir(salvo);
+    return salvo;
+  }
+
+  async function iniciar() {
+    const salvo = estado.alterado || !estado.atual.id_treino ? await salvar({ silencioso: true }) : estado.atual;
+    if (!salvo) return;
+    const r = await api.post('sessoes.php?acao=iniciar', { id_treino: salvo.id_treino });
+    if (!r.ok) { toast(r.erro, 'erro'); return; }
+    location.href = `acompanhamento.html?sessao=${r.dados.id_sessao}`;
+  }
+
+  /* Guarda o peso no perfil, sem travar a digitação */
+  let pesoTimer = null;
+  function salvarPeso() {
+    clearTimeout(pesoTimer);
+    pesoTimer = setTimeout(async () => {
+      const p = Number(estado.peso);
+      if (p >= 20 && p <= 400) await api.put('perfil.php?acao=peso', { peso_kg: p });
+    }, 800);
+  }
+
+  /* ---------------------------------------------------------------------------
+     Eventos (delegados na raiz, que é redesenhada)
+     ------------------------------------------------------------------------ */
+  raiz.addEventListener('input', (e) => {
+    if (e.target.id === 'nome') { estado.atual.nome = e.target.value; marcarAlterado(); return; }
+    if (e.target.id === 'peso') { estado.peso = e.target.value; atualizarTotais(); salvarPeso(); return; }
+
+    const st = e.target.closest('.stepper');
+    if (st) {
+      const item = estado.atual.itens[st.closest('.item-treino').dataset.idx];
+      const v = Math.round(Number(e.target.value));
+      if (v >= Number(st.dataset.min) && v <= Number(st.dataset.max)) {
+        item[st.dataset.campo] = v;
+        marcarAlterado();
+        atualizarTotais();
+      }
+    }
+  });
+
+  /* Valor fora do limite volta ao último válido ao sair do campo */
+  raiz.addEventListener('focusout', (e) => {
+    const st = e.target.closest?.('.stepper');
+    if (st && e.target.tagName === 'INPUT') {
+      const item = estado.atual.itens[st.closest('.item-treino').dataset.idx];
+      e.target.value = item[st.dataset.campo];
+    }
+  });
+
+  raiz.addEventListener('click', async (e) => {
+    const alvo = e.target.closest('button');
+    if (!alvo) return;
+
+    if (alvo.dataset.passo) {
+      const st = alvo.closest('.stepper');
+      const item = estado.atual.itens[st.closest('.item-treino').dataset.idx];
+      const campo = st.dataset.campo;
+      const v = Math.min(Number(st.dataset.max), Math.max(Number(st.dataset.min), item[campo] + Number(alvo.dataset.passo)));
+      item[campo] = v;
+      st.querySelector('input').value = v;
+      marcarAlterado();
+      atualizarTotais();
+      return;
+    }
+
+    if (alvo.dataset.mover) {
+      const idx = Number(alvo.closest('.item-treino').dataset.idx);
+      const novo = idx + Number(alvo.dataset.mover);
+      const itens = estado.atual.itens;
+      [itens[idx], itens[novo]] = [itens[novo], itens[idx]];
+      marcarAlterado();
+      renderItens();
+      return;
+    }
+
+    if (alvo.hasAttribute('data-remover')) {
+      estado.atual.itens.splice(Number(alvo.closest('.item-treino').dataset.idx), 1);
+      marcarAlterado();
+      renderItens();
+      return;
+    }
+
+    if (alvo.closest('#treinos')) {
+      if (estado.alterado && !(await Corpus.confirmar({
+        titulo: 'Descartar alterações?', texto: 'Você alterou este treino e ainda não salvou.', ok: 'Descartar', perigo: true,
+      }))) return;
+      const id = alvo.dataset.id;
+      abrir(id === 'novo' ? novoTreino() : estado.treinos.find((x) => x.id_treino === Number(id)));
+      if (id === 'novo') raiz.querySelector('#nome').focus();
+      return;
+    }
+
+    if (alvo.id === 'salvar') { alvo.disabled = true; await salvar(); return; }
+    if (alvo.id === 'iniciar') { alvo.disabled = true; await iniciar(); alvo.disabled = false; return; }
+
+    if (alvo.id === 'adicionar') {
+      /* Salva antes de sair, para não perder o que foi montado */
+      if (estado.alterado || !estado.atual.id_treino) {
+        if (!(await salvar({ silencioso: true }))) return;
+      }
+      location.href = 'biblioteca.html';
+    }
+  });
+
+  document.getElementById('excluir').addEventListener('click', async () => {
+    const t = estado.atual;
+    if (!t.id_treino) { abrir(estado.treinos[0] || novoTreino()); return; }
+    const ok = await Corpus.confirmar({
+      titulo: 'Excluir treino?',
+      texto: `"${esc(t.nome)}" será removido. O histórico de treinos já realizados é mantido.`,
+      ok: 'Excluir', perigo: true,
+    });
+    if (!ok) return;
+    const r = await api.del(`treinos.php?id=${t.id_treino}`);
+    if (!r.ok) { toast(r.erro, 'erro'); return; }
+    toast('Treino excluído');
+    treinoAtual.set(null);
+    carregar();
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (estado.alterado) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  carregar();
+})();
