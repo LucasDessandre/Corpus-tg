@@ -1,7 +1,11 @@
 /* =============================================================================
    Acompanhamento do treino em andamento
-     RF 10  registro de carga com análise de progressão: aumento acima de 30%
-            sobre a última carga abre o alerta "Aumento Abrupto de Carga"
+     RF 10  limite seguro em três camadas, calculado em tempo real:
+            1. carga > 30% da última sessão do exercício        → janela
+            2. volume semanal (VTT) do grupo muscular > 12% da base → aviso;
+               ao cruzar 25%                                     → janela
+            3. séries semanais do grupo acima da faixa do nível   → aviso
+            Os limites vêm da API (api/_funcoes.php), que repete a validação.
      RF 9   botão "Senti dor" → registro do desconforto vinculado à carga
    ============================================================================= */
 
@@ -9,8 +13,6 @@
   'use strict';
 
   const { api, esc, num, icone, miniatura, toast } = Corpus;
-
-  const LIMITE_AUMENTO = 0.30;   // o mesmo valor de api/_funcoes.php
 
   Corpus.montarCasca({});
   await Corpus.exigirLogin();
@@ -47,14 +49,19 @@
     document.getElementById('titulo').textContent = sessao.nome_treino;
     iniciarCronometro(sessao.segundos_decorridos);
     render();
+    atualizarCards();
     btnFinalizar.disabled = false;
   }
 
   function render() {
+    const L = sessao.limites;
     raiz.innerHTML = `
       <div class="card dica-seguranca">
         <span class="ico-caixa" style="--cor:var(--alerta)">${icone.escudo}</span>
-        <p><b>Progressão segura:</b> aumentar mais de 30% da carga de uma sessão para outra eleva o risco de lesões articulares e tendinopatias. O Corpus avisa antes de salvar.</p>
+        <p><b>Progressão segura:</b> o Corpus avisa quando a carga sobe mais de ${num(L.carga)}% em relação à última sessão,
+          quando o volume semanal (carga × repetições × séries) de um grupo muscular passa de ${num(L.volume_aviso)}% acima
+          das semanas anteriores e quando as séries da semana passam da faixa recomendada para o nível
+          ${esc(L.nivel)} (${L.faixa_series[0]} a ${L.faixa_series[1]} séries por grupo).</p>
       </div>
 
       ${sessao.itens.length
@@ -90,7 +97,8 @@
           </div>
           <button class="btn btn-primario btn-salvar" type="button" data-salvar>${rotuloSalvar(!!reg)}</button>
         </div>
-        <p class="aviso-carga" data-aviso hidden></p>
+        <p class="info-volume" data-info></p>
+        <ul class="avisos-carga" data-aviso hidden></ul>
       </article>`;
   }
 
@@ -115,37 +123,106 @@
   }
 
   /* ---------------------------------------------------------------------------
-     RF 10 — análise de progressão em tempo real
+     RF 10 — limite seguro, calculado em tempo real
+     Mesmas regras de api/_funcoes.php (analisarVolume / nivelVolume).
      ------------------------------------------------------------------------ */
-  function aumento(item, carga) {
+  const grupoDe = (item) => sessao.volume_grupos.find((g) => g.id_grupo_muscular === item.id_grupo_muscular);
+  const vttRegistro = (item) => item.registro
+    ? item.registro.carga_utilizada * item.registro.repeticoes_feitas * (item.registro.series_feitas ?? item.numero_series)
+    : 0;
+  const seriesRegistro = (item) => (item.registro ? (item.registro.series_feitas ?? item.numero_series) : 0);
+
+  /* Camada 1: percentual de aumento da carga sobre a última sessão (ou null) */
+  function aumentoCarga(item, carga) {
     const ultima = item.ultima_carga?.carga_utilizada;
     if (!ultima || ultima <= 0 || !(carga > 0)) return null;
-    const a = (carga - ultima) / ultima;
-    return a > LIMITE_AUMENTO ? a : null;
+    const a = ((carga - ultima) / ultima) * 100;
+    return a > sessao.limites.carga ? a : null;
   }
 
-  /* Aviso discreto enquanto digita; o modal aparece ao salvar */
+  /* Camadas 2 e 3: volume e séries da semana do grupo, com o valor digitado.
+     preenchido = há carga digitada (0 vale, para exercícios com o peso do corpo). */
+  function analisarVolume(item, carga, reps, preenchido = true) {
+    const g = grupoDe(item);
+    const L = sessao.limites;
+    const outrosDaSessao = sessao.itens.filter((i) => i !== item && i.id_grupo_muscular === item.id_grupo_muscular);
+    const vttSessao = outrosDaSessao.reduce((s, i) => s + vttRegistro(i), 0);
+    const seriesSessao = outrosDaSessao.reduce((s, i) => s + seriesRegistro(i), 0);
+    const conta = preenchido && reps > 0;
+
+    const antes = g.volume_outras + vttSessao + vttRegistro(item);
+    const depois = g.volume_outras + vttSessao + (conta ? carga * reps * item.numero_series : 0);
+    const series = g.series_outras + seriesSessao + (conta ? item.numero_series : 0);
+
+    let nivel = 'ok', pct = null;
+    if (g.volume_base > 0) {
+      const pAntes = (antes / g.volume_base - 1) * 100;
+      pct = (depois / g.volume_base - 1) * 100;
+      if (pct > L.volume_janela && pAntes <= L.volume_janela) nivel = 'janela';
+      else if (pct > L.volume_aviso) nivel = 'aviso';
+    }
+    return {
+      grupo: g.grupo, base: g.volume_base, semana: depois, pct, nivel,
+      series, faixa: L.faixa_series, acima: series > L.faixa_series[1],
+    };
+  }
+
+  function analisar(item, carga, reps, preenchido = true) {
+    return { carga: aumentoCarga(item, carga), volume: analisarVolume(item, carga, reps, preenchido) };
+  }
+
+  /* Linha informativa e avisos discretos de um cartão */
+  function atualizarCard(card) {
+    const item = itemDoCard(card);
+    const campo = card.querySelector('[data-carga]').value;
+    const carga = campo === '' ? 0 : Number(campo);
+    const reps = Number(card.querySelector('[data-reps]').value) || 0;
+    const a = analisar(item, carga, reps, campo !== '');
+    const v = a.volume;
+    const L = sessao.limites;
+    const mostraPct = v.pct !== null && v.semana > 0;
+
+    card.querySelector('[data-info]').innerHTML =
+      `<b>${esc(v.grupo)}</b> nesta semana: ${num(v.semana)} kg de volume` +
+      (v.base > 0 ? ` (base ${num(v.base)} kg${mostraPct ? `, ${v.pct >= 0 ? '+' : ''}${num(v.pct)}%` : ''})` : ' (sem semana anterior para comparar)') +
+      ` · ${v.series} séries (faixa ${v.faixa[0]}–${v.faixa[1]})`;
+
+    const avisos = [];
+    if (a.carga !== null) {
+      avisos.push(`Carga ${num(a.carga)}% acima da última sessão (limite ${num(L.carga)}%).`);
+    }
+    if (v.pct !== null && v.pct > L.volume_aviso) {
+      avisos.push(`Volume semanal de ${esc(v.grupo)} ${num(v.pct)}% acima da base (aviso a partir de ${num(L.volume_aviso)}%; confirmação acima de ${num(L.volume_janela)}%).`);
+    }
+    if (v.acima) {
+      avisos.push(`${v.series} séries de ${esc(v.grupo)} nesta semana, acima da faixa recomendada para o nível ${esc(L.nivel)} (${v.faixa[0]}–${v.faixa[1]}).`);
+    }
+    const lista = card.querySelector('[data-aviso]');
+    lista.hidden = !avisos.length;
+    lista.innerHTML = avisos.map((t) => `<li>${icone.alerta}<span>${t}</span></li>`).join('');
+  }
+
+  /* Salvar um exercício muda o volume dos outros do mesmo grupo */
+  function atualizarCards() {
+    raiz.querySelectorAll('.registro').forEach(atualizarCard);
+  }
+
   raiz.addEventListener('input', (e) => {
     const card = e.target.closest('.registro');
     if (!card) return;
     card.classList.remove('salvo');
     card.querySelector('[data-salvar]').innerHTML = rotuloSalvar(false);
-
-    if (e.target.matches('[data-carga]')) {
-      const a = aumento(itemDoCard(card), Number(e.target.value));
-      const aviso = card.querySelector('[data-aviso]');
-      aviso.hidden = a === null;
-      if (a !== null) aviso.innerHTML = `${icone.alerta} +${Math.round(a * 100)}% em relação à última carga. Progrida com cautela.`;
-    }
+    atualizarCard(card);
   });
 
-  function alertaSobrecarga(percentual) {
+  /* Janela de confirmação (cenário alternativo A) com os motivos */
+  function alertaSobrecarga(motivos) {
     return new Promise((resolve) => {
       let escolha = 'reduzir';
       const m = Corpus.abrirModal(`
-        <h2>${icone.alerta} Aumento abrupto de carga</h2>
-        <p>Você está tentando aumentar a carga em <b>${Math.round(percentual)}%</b> em relação ao treino anterior (o limite seguro é 30%).</p>
-        <p><b>Aviso:</b> aumentos drásticos são a principal causa de lesões articulares e tendinopatias. Recomendamos uma progressão gradual.</p>
+        <h2>${icone.alerta} Aumento acima do limite seguro</h2>
+        <ul class="motivos">${motivos.map((t) => `<li>${t}</li>`).join('')}</ul>
+        <p><b>Aviso:</b> aumentos bruscos de carga ou de volume são a principal causa de lesões articulares e tendinopatias. Recomendamos uma progressão gradual.</p>
         <div class="acoes">
           <button class="btn btn-fantasma" data-r="reduzir" autofocus>Vou reduzir</button>
           <button class="btn btn-primario" data-r="manter">Manter carga</button>
@@ -169,19 +246,14 @@
     if (!(carga >= 0)) { toast('Informe a carga utilizada.', 'erro'); inputCarga.focus(); return; }
     if (!(reps >= 0)) { toast('Informe as repetições feitas.', 'erro'); return; }
 
-    /* Cenário alternativo A: carga desproporcional → alerta antes de salvar */
-    const a = aumento(item, carga);
-    if (a !== null && !confirmar) {
-      const escolha = await alertaSobrecarga(a * 100);
-      if (escolha === 'reduzir') {
-        const sugerida = Math.round(item.ultima_carga.carga_utilizada * 1.1 * 2) / 2;   // +10%, múltiplo de 0,5
-        inputCarga.value = sugerida;
-        inputCarga.dispatchEvent(new Event('input', { bubbles: true }));
-        inputCarga.focus();
-        toast(`Sugestão: ${num(sugerida, 1)} kg (+10%). Ajuste e salve.`);
-        return;
+    /* Cenário alternativo A: aumento acima do limite → confirmação antes de salvar */
+    if (!confirmar) {
+      const a = analisar(item, carga, reps);
+      const motivos = motivosJanela(a.carga, a.volume);
+      if (motivos.length) {
+        if (!(await confirmarSobrecarga(card, item, motivos, a.carga !== null))) return;
+        confirmar = true;
       }
-      confirmar = true;
     }
 
     const botao = card.querySelector('[data-salvar]');
@@ -193,10 +265,12 @@
     botao.disabled = false;
 
     if (!r.ok) {
-      /* A API também valida: se o alerta passou batido aqui, ela devolve 409 */
+      /* A API repete a validação: se o alerta passou batido aqui (por exemplo,
+         outro treino salvo em paralelo), ela devolve 409 com os números dela. */
       if (r.alerta_sobrecarga) {
-        item.ultima_carga = { carga_utilizada: r.carga_anterior };
-        return salvar(card, false);
+        const motivos = motivosJanela(r.aumento_percentual, r.volume && { ...r.volume, pct: r.volume.aumento_percentual });
+        if (await confirmarSobrecarga(card, item, motivos, r.aumento_percentual !== null)) return salvar(card, true);
+        return;
       }
       toast(r.erro, 'erro');
       return;
@@ -205,8 +279,37 @@
     item.registro = r.dados;
     card.classList.add('salvo');
     botao.innerHTML = rotuloSalvar(true);
-    card.querySelector('[data-aviso]').hidden = true;
+    atualizarCards();
     toast(r.mensagem);   // Msg10
+  }
+
+  function motivosJanela(pctCarga, volume) {
+    const L = sessao.limites;
+    const motivos = [];
+    if (pctCarga !== null && pctCarga !== undefined) {
+      motivos.push(`A carga está <b>${num(pctCarga)}%</b> acima da última sessão (limite ${num(L.carga)}%).`);
+    }
+    if (volume && volume.nivel === 'janela') {
+      motivos.push(`O volume semanal de <b>${esc(volume.grupo)}</b> ficaria <b>${num(volume.pct)}%</b> acima das semanas anteriores (limite ${num(L.volume_janela)}%).`);
+    }
+    return motivos;
+  }
+
+  /* Mostra a janela; "Vou reduzir" sugere um valor e devolve false */
+  async function confirmarSobrecarga(card, item, motivos, porCarga) {
+    const escolha = await alertaSobrecarga(motivos);
+    if (escolha !== 'reduzir') return true;
+    const inputCarga = card.querySelector('[data-carga]');
+    if (porCarga && item.ultima_carga) {
+      const sugerida = Math.round(item.ultima_carga.carga_utilizada * 1.1 * 2) / 2;   // +10%, múltiplo de 0,5
+      inputCarga.value = sugerida;
+      toast(`Sugestão: ${num(sugerida, 1)} kg (+10%). Ajuste e salve.`);
+    } else {
+      toast('Reduza a carga ou as repetições para manter o volume da semana dentro do limite.');
+    }
+    inputCarga.dispatchEvent(new Event('input', { bubbles: true }));
+    inputCarga.focus();
+    return false;
   }
 
   /* ---------------------------------------------------------------------------

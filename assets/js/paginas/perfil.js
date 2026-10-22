@@ -91,7 +91,7 @@
             <ul class="ajuda-lista">
               <li><span class="ico-caixa">${icone.livro}</span><span><b>Biblioteca:</b> abra a ficha de um exercício para ver o vídeo, o passo a passo, os alertas e as dicas.</span></li>
               <li><span class="ico-caixa">${icone.calendario}</span><span><b>Meu Treino:</b> monte sua rotina, ajuste séries e repetições e veja a estimativa de calorias.</span></li>
-              <li><span class="ico-caixa" style="--cor:var(--alerta)">${icone.alerta}</span><span><b>Durante o treino:</b> registre a carga de cada exercício. Se ela subir mais de 30% em relação à anterior, o Corpus avisa sobre o risco de lesão.</span></li>
+              <li><span class="ico-caixa" style="--cor:var(--alerta)">${icone.alerta}</span><span><b>Durante o treino:</b> registre a carga de cada exercício. O Corpus avisa quando a carga sobe mais de 30% em relação à sessão anterior, quando o volume semanal de um grupo muscular passa de 12% acima das semanas anteriores e quando as séries da semana passam da faixa recomendada para o seu nível.</span></li>
               <li><span class="ico-caixa" style="--cor:var(--perigo)">${icone.pulso}</span><span><b>Senti dor:</b> registre o local e a intensidade. Dor forte ou persistente? Pare e procure um profissional.</span></li>
             </ul>
           </section>

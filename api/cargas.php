@@ -4,9 +4,12 @@
 
    POST cargas.php   { id_sessao, id_exercicio, carga_utilizada, repeticoes_feitas,
                        confirmar_sobrecarga? }
-       Se a carga passar de +30% da anterior e confirmar_sobrecarga não vier
-       true, responde 409 com alerta_sobrecarga: a tela mostra o aviso e o
-       usuário decide entre reduzir ou manter (cenário alternativo A).
+       Se a carga passar de +30% da anterior (camada 1) ou se o registro fizer o
+       volume semanal do grupo muscular cruzar +25% da base (camada 2), e
+       confirmar_sobrecarga não vier true, responde 409 com alerta_sobrecarga:
+       a tela mostra o aviso e o usuário decide entre reduzir ou manter
+       (cenário alternativo A). A resposta de sucesso traz a análise de volume
+       (camadas 2 e 3) para os avisos discretos. Regras em _funcoes.php.
 
    GET  cargas.php?id_exercicio=ID   → histórico de cargas do exercício (RF 11)
    GET  cargas.php?acao=exercicios   → exercícios que o usuário já registrou
@@ -63,20 +66,28 @@ switch (metodo()) {
         $series = $st->fetchColumn();
         if ($series === false) falhar('Este exercício não faz parte do treino em andamento.', 422);
 
-        /* Análise de progressão: comparação imediata com a carga anterior. */
+        /* Camada 1: salto de carga em relação à última sessão do exercício. */
         $anterior = ultimaCarga($idUsuario, $idExercicio, $idSessao);
         $aumento  = aumentoAbrupto($anterior['carga_utilizada'] ?? null, $carga);
-        if ($aumento !== null && !$confirmou) {
+        /* Camadas 2 e 3: volume semanal do grupo muscular. */
+        $volume = analisarVolume($idUsuario, $sessao, $idExercicio, $carga, $reps, (int) $series);
+
+        if (($aumento !== null || $volume['nivel'] === 'janela') && !$confirmou) {
             falhar(
-                'Aumento abrupto de carga detectado. Confirme para manter o valor.',
+                'Aumento acima do limite seguro. Confirme para manter o valor.',
                 409,
                 [
                     'alerta_sobrecarga'  => true,
-                    'carga_anterior'     => $anterior['carga_utilizada'],
+                    'carga_anterior'     => $anterior['carga_utilizada'] ?? null,
                     'aumento_percentual' => $aumento,
+                    'volume'             => $volume,
                 ]
             );
         }
+
+        /* Marca o registro que ficou acima do limite seguro com a confirmação do usuário. */
+        $acimaDoLimite = $aumento !== null
+            || ($volume['aumento_percentual'] !== null && $volume['aumento_percentual'] > LIMITE_VOLUME_JANELA * 100);
 
         /* Um registro por exercício por sessão: salvar de novo atualiza. */
         $st = $pdo->prepare('SELECT id_registro_carga FROM registro_carga WHERE id_sessao = ? AND id_exercicio = ?');
@@ -89,19 +100,20 @@ switch (metodo()) {
                     SET carga_utilizada = ?, repeticoes_feitas = ?, series_feitas = ?,
                         alerta_sobrecarga = ?, data_registro = ?
                   WHERE id_registro_carga = ?'
-            )->execute([$carga, $reps, (int) $series, $aumento !== null ? 1 : 0, agora(), $idRegistro]);
+            )->execute([$carga, $reps, (int) $series, $acimaDoLimite ? 1 : 0, agora(), $idRegistro]);
         } else {
             $pdo->prepare(
                 'INSERT INTO registro_carga
                      (carga_utilizada, repeticoes_feitas, series_feitas, alerta_sobrecarga,
                       data_registro, id_usuario, id_exercicio, id_sessao)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-            )->execute([$carga, $reps, (int) $series, $aumento !== null ? 1 : 0, agora(), $idUsuario, $idExercicio, $idSessao]);
+            )->execute([$carga, $reps, (int) $series, $acimaDoLimite ? 1 : 0, agora(), $idUsuario, $idExercicio, $idSessao]);
             $idRegistro = $pdo->lastInsertId();
         }
 
         responder(
-            ['id_registro_carga' => (int) $idRegistro, 'carga_utilizada' => $carga, 'repeticoes_feitas' => $reps],
+            ['id_registro_carga' => (int) $idRegistro, 'carga_utilizada' => $carga, 'repeticoes_feitas' => $reps,
+             'series_feitas' => (int) $series, 'volume' => $volume],
             'Registro de carga concluído'                                                    // Msg10
         );
 

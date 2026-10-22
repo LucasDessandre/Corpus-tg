@@ -7,8 +7,25 @@ declare(strict_types=1);
 
 const NIVEIS = ['Iniciante', 'Intermediário', 'Avançado'];
 
-/* RF 10: aumento acima deste percentual em relação à última carga gera alerta. */
+/* RF 10 — limite seguro, em três camadas:
+   1. Salto de carga: carga acima de 30% da última sessão do exercício → janela.
+   2. Progressão semanal: volume total (VTT = carga × repetições × séries) do
+      grupo muscular na semana acima de 12% da base → aviso discreto; ao
+      cruzar 25% → janela (uma vez por grupo por semana).
+      Base = maior VTT do grupo entre as duas semanas anteriores, para que
+      a volta de uma semana de descarga não conte como aumento.
+   3. Faixa semanal por nível: séries do grupo muscular na semana acima do
+      teto recomendado para o nível de experiência → aviso discreto.
+      Faixas: Baz-Valle et al. (2022); Teixeira et al. (2018). */
 const LIMITE_AUMENTO_CARGA = 0.30;
+const LIMITE_VOLUME_AVISO  = 0.12;
+const LIMITE_VOLUME_JANELA = 0.25;
+const SEMANAS_BASE_VOLUME  = 2;
+const FAIXAS_SERIES_SEMANAIS = [
+    'Iniciante'     => [8, 12],
+    'Intermediário' => [10, 16],
+    'Avançado'      => [12, 20],
+];
 
 /* Peso usado no cálculo calórico quando o usuário ainda não informou o seu. */
 const PESO_PADRAO_KG = 70.0;
@@ -99,7 +116,7 @@ function buscarTreino(int $idUsuario, int $idTreino): ?array
     $st = db()->prepare(
         'SELECT it.id_item_treino, it.ordem_execucao, it.numero_series, it.numero_repeticoes,
                 it.tempo_descanso_seg, e.id_exercicio, e.nome, e.url_thumb, e.nivel_dificuldade,
-                e.met, g.nome AS grupo
+                e.met, e.id_grupo_muscular, g.nome AS grupo
            FROM item_treino it
            JOIN exercicio e      ON e.id_exercicio = it.id_exercicio
            JOIN grupo_muscular g ON g.id_grupo_muscular = e.id_grupo_muscular
@@ -144,6 +161,116 @@ function aumentoAbrupto(?float $cargaAnterior, float $novaCarga): ?float
     if ($cargaAnterior === null || $cargaAnterior <= 0) return null;
     $aumento = ($novaCarga - $cargaAnterior) / $cargaAnterior;
     return $aumento > LIMITE_AUMENTO_CARGA ? round($aumento * 100, 1) : null;
+}
+
+/* -----------------------------------------------------------------------------
+   Volume semanal por grupo muscular (camadas 2 e 3)
+   -------------------------------------------------------------------------- */
+
+/* VTT e séries do grupo numa semana, opcionalmente ignorando uma sessão
+   (a sessão em andamento é somada à parte, pela tela ou pela análise). */
+function volumeSemanaGrupo(int $idUsuario, int $idGrupo, string $semanaInicio, ?int $excetoSessao = null): array
+{
+    $fim = (new DateTimeImmutable($semanaInicio))->modify('+7 days')->format('Y-m-d');
+    $st = db()->prepare(
+        'SELECT COALESCE(SUM(rc.carga_utilizada * rc.repeticoes_feitas * rc.series_feitas), 0) AS vtt,
+                COALESCE(SUM(rc.series_feitas), 0) AS series
+           FROM registro_carga rc
+           JOIN exercicio e ON e.id_exercicio = rc.id_exercicio
+          WHERE rc.id_usuario = ? AND e.id_grupo_muscular = ?
+            AND rc.data_registro >= ? AND rc.data_registro < ?
+            AND (rc.id_sessao IS NULL OR rc.id_sessao <> ?)'
+    );
+    $st->execute([$idUsuario, $idGrupo, $semanaInicio, $fim, $excetoSessao ?? 0]);
+    $r = $st->fetch();
+    return ['vtt' => (float) $r['vtt'], 'series' => (int) $r['series']];
+}
+
+/* Base da camada 2: maior VTT do grupo entre as semanas anteriores. */
+function baseVolumeGrupo(int $idUsuario, int $idGrupo, string $semanaInicio): float
+{
+    $base = 0.0;
+    $semana = new DateTimeImmutable($semanaInicio);
+    for ($i = 1; $i <= SEMANAS_BASE_VOLUME; $i++) {
+        $base = max($base, volumeSemanaGrupo($idUsuario, $idGrupo, $semana->modify("-$i weeks")->format('Y-m-d'))['vtt']);
+    }
+    return $base;
+}
+
+function faixaSeries(string $nivel): array
+{
+    return FAIXAS_SERIES_SEMANAIS[$nivel] ?? FAIXAS_SERIES_SEMANAIS['Iniciante'];
+}
+
+/* Classifica o aumento de volume em 'ok', 'aviso' ou 'janela'. A janela só
+   aparece no registro que faz a semana cruzar o limite (antes ≤ 25% < depois). */
+function nivelVolume(float $base, float $antes, float $depois): array
+{
+    if ($base <= 0) {
+        return ['nivel' => 'ok', 'aumento_percentual' => null];
+    }
+    $pAntes = $antes / $base - 1;
+    $pDepois = $depois / $base - 1;
+    $nivel = 'ok';
+    if ($pDepois > LIMITE_VOLUME_JANELA && $pAntes <= LIMITE_VOLUME_JANELA) $nivel = 'janela';
+    elseif ($pDepois > LIMITE_VOLUME_AVISO) $nivel = 'aviso';
+    return ['nivel' => $nivel, 'aumento_percentual' => round($pDepois * 100, 1)];
+}
+
+/* Analisa as camadas 2 e 3 para um registro de carga que está sendo salvo. */
+function analisarVolume(int $idUsuario, array $sessao, int $idExercicio, float $carga, int $reps, int $series): array
+{
+    $pdo = db();
+    $st = $pdo->prepare(
+        'SELECT e.id_grupo_muscular, g.nome AS grupo FROM exercicio e
+           JOIN grupo_muscular g ON g.id_grupo_muscular = e.id_grupo_muscular WHERE e.id_exercicio = ?'
+    );
+    $st->execute([$idExercicio]);
+    $ex = $st->fetch();
+    $idGrupo = (int) $ex['id_grupo_muscular'];
+    $semana = inicioDaSemana();
+    $idSessao = (int) $sessao['id_sessao'];
+
+    // semana atual = outras sessões + registros desta sessão (sem o exercício atual)
+    $outras = volumeSemanaGrupo($idUsuario, $idGrupo, $semana, $idSessao);
+    $st = $pdo->prepare(
+        'SELECT rc.id_exercicio, rc.carga_utilizada * rc.repeticoes_feitas * rc.series_feitas AS vtt, rc.series_feitas
+           FROM registro_carga rc JOIN exercicio e ON e.id_exercicio = rc.id_exercicio
+          WHERE rc.id_sessao = ? AND e.id_grupo_muscular = ?'
+    );
+    $st->execute([$idSessao, $idGrupo]);
+    $vttSessao = 0.0; $seriesSessao = 0; $vttEste = 0.0; $seriesEste = 0;
+    foreach ($st->fetchAll() as $r) {
+        if ((int) $r['id_exercicio'] === $idExercicio) {
+            $vttEste = (float) $r['vtt'];
+            $seriesEste = (int) $r['series_feitas'];
+        } else {
+            $vttSessao += (float) $r['vtt'];
+            $seriesSessao += (int) $r['series_feitas'];
+        }
+    }
+
+    $antes = $outras['vtt'] + $vttSessao + $vttEste;
+    $depois = $outras['vtt'] + $vttSessao + $carga * $reps * $series;
+    $base = baseVolumeGrupo($idUsuario, $idGrupo, $semana);
+
+    $st = $pdo->prepare('SELECT nivel_experiencia FROM usuario WHERE id_usuario = ?');
+    $st->execute([$idUsuario]);
+    $nivelUsuario = (string) $st->fetchColumn();
+    [$minimo, $teto] = faixaSeries($nivelUsuario);
+    $seriesSemana = $outras['series'] + $seriesSessao + $series;
+
+    return [
+        'id_grupo_muscular' => $idGrupo,
+        'grupo'             => $ex['grupo'],
+        'volume_base'       => round($base, 1),
+        'volume_semana'     => round($depois, 1),
+        'series_semana'     => $seriesSemana,
+        'faixa_series'      => [$minimo, $teto],
+        'nivel_experiencia' => $nivelUsuario,
+        'acima_da_faixa'    => $seriesSemana > $teto,
+        'faixa_antes'       => $outras['series'] + $seriesSessao + $seriesEste > $teto,
+    ] + nivelVolume($base, $antes, $depois);
 }
 
 /* -----------------------------------------------------------------------------

@@ -93,6 +93,13 @@
             <span class="ajuda">Usado para calcular o gasto calórico.</span>
           </div>
 
+          <div class="series-semana">
+            <span class="campo-rotulo">Séries por semana, por grupo muscular</span>
+            <ul id="seriesSemana"></ul>
+            <span class="ajuda">Soma de todos os seus treinos, considerando cada um feito uma vez por semana.
+              Faixa para o nível ${esc(usuario.nivel_experiencia)}: ${Corpus.faixaSeries(usuario.nivel_experiencia).join('–')} séries.</span>
+          </div>
+
           <div class="painel-acoes">
             <button class="btn btn-primario btn-bloco" id="iniciar" type="button"${t.itens.length ? '' : ' disabled'}>${icone.play} Iniciar treino</button>
             <button class="btn btn-secundario btn-bloco" id="salvar" type="button">${icone.salvar} Salvar treino</button>
@@ -172,6 +179,23 @@
       card.querySelector('[data-kcal]').textContent = `~${num(estimar(item).kcal)} kcal`;
     });
     raiz.querySelector('#iniciar').disabled = !estado.atual.itens.length;
+    atualizarSeriesSemana();
+  }
+
+  /* RF 10, camada 3: séries semanais planejadas por grupo x faixa do nível.
+     Usa a versão em edição do treino atual e a versão salva dos demais. */
+  function atualizarSeriesSemana() {
+    const [min, max] = Corpus.faixaSeries(usuario.nivel_experiencia);
+    const treinos = estado.treinos.filter((t) => t.id_treino !== estado.atual.id_treino).concat([estado.atual]);
+    const porGrupo = new Map();
+    treinos.forEach((t) => t.itens.forEach((i) => porGrupo.set(i.grupo, (porGrupo.get(i.grupo) || 0) + Number(i.numero_series))));
+
+    const lista = raiz.querySelector('#seriesSemana');
+    if (!porGrupo.size) { lista.innerHTML = '<li class="ajuda">Nenhum exercício planejado.</li>'; return; }
+    lista.innerHTML = [...porGrupo].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')).map(([grupo, n]) => {
+      const situacao = n > max ? ['acima', 'acima da faixa'] : n < min ? ['abaixo', 'abaixo da faixa'] : ['dentro', 'dentro da faixa'];
+      return `<li class="${situacao[0]}"><span>${esc(grupo)}</span><b>${n}</b><small>${situacao[1]}</small></li>`;
+    }).join('');
   }
 
   function renderItens() {

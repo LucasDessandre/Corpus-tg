@@ -78,7 +78,12 @@ Todas as respostas são JSON: `{ "ok": true, "mensagem": "...", "dados": ... }` 
 
 ## Regras principais
 
-- **RF 10, alerta de carga:** se a nova carga for mais de **30%** maior que a última registrada para o exercício, a tela mostra o aviso "Aumento Abrupto de Carga" antes de salvar. A API repete a verificação no servidor. Quando o usuário mantém a carga, o registro fica marcado em `alerta_sobrecarga = 1`.
+- **RF 10, limite seguro (três camadas):** calculado em tempo real na tela e repetido na API (`api/_funcoes.php`).
+  1. **Salto de carga:** carga mais de **30%** acima da última sessão do exercício → janela de confirmação.
+  2. **Progressão semanal:** o volume total (VTT = carga × repetições × séries) do **grupo muscular** na semana é comparado com a base, que é o **maior VTT entre as duas semanas anteriores** (assim a volta de uma semana de descarga não conta como aumento). Acima de **12%** → aviso discreto; no registro que faz a semana cruzar **25%** → janela de confirmação (uma vez por grupo por semana).
+  3. **Faixa semanal por nível:** séries do grupo muscular na semana acima do teto do nível do usuário → aviso discreto. Faixas: iniciante 8–12, intermediário 10–16, avançado 12–20 (Baz-Valle et al., 2022; Teixeira et al., 2018). O Meu Treino mostra as séries planejadas por grupo em relação à faixa.
+
+  Quando o usuário confirma, o registro fica marcado em `alerta_sobrecarga = 1`. Os limites são constantes no início de `api/_funcoes.php`.
 - **RF 7, gasto calórico:** `kcal = MET × peso (kg) × tempo (h)`, com `tempo = séries × (repetições × 3 s + descanso) / 60`. O MET de cada exercício fica na tabela `exercicio`. Sem peso informado, o cálculo usa 70 kg. A mesma fórmula está em `assets/js/corpus.js` e em `api/_funcoes.php`.
 - **RNF 03, segurança:** senhas com `password_hash` (bcrypt), consultas com prepared statements, sessão PHP com cookie `httponly` e `SameSite=Lax`, escrita só via JSON (bloqueia envio de formulários de outros sites), transações em salvar treino e finalizar sessão, e `.htaccess` bloqueando arquivos internos.
 

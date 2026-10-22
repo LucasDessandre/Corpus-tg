@@ -26,7 +26,7 @@ switch (metodo() . ':' . acao()) {
             $itens  = $treino['itens'] ?? [];
 
             $stReg = $pdo->prepare(
-                'SELECT id_registro_carga, carga_utilizada, repeticoes_feitas
+                'SELECT id_registro_carga, carga_utilizada, repeticoes_feitas, series_feitas
                    FROM registro_carga WHERE id_sessao = ? AND id_exercicio = ?'
             );
             foreach ($itens as &$item) {
@@ -36,7 +36,36 @@ switch (metodo() . ':' . acao()) {
             }
             unset($item);
 
+            /* Camadas 2 e 3 (RF 10): base e volume da semana de cada grupo
+               muscular do treino, sem esta sessão — a tela soma os registros
+               desta sessão e calcula os avisos em tempo real. */
+            $semana = inicioDaSemana();
+            $grupos = [];
+            foreach ($itens as $item) {
+                $g = (int) $item['id_grupo_muscular'];
+                if (isset($grupos[$g])) continue;
+                $outras = volumeSemanaGrupo($idUsuario, $g, $semana, $id);
+                $grupos[$g] = [
+                    'id_grupo_muscular' => $g,
+                    'grupo'             => $item['grupo'],
+                    'volume_base'       => round(baseVolumeGrupo($idUsuario, $g, $semana), 1),
+                    'volume_outras'     => round($outras['vtt'], 1),
+                    'series_outras'     => $outras['series'],
+                ];
+            }
+            $st = $pdo->prepare('SELECT nivel_experiencia FROM usuario WHERE id_usuario = ?');
+            $st->execute([$idUsuario]);
+            $nivel = (string) $st->fetchColumn();
+
             $sessao['itens'] = $itens;
+            $sessao['volume_grupos'] = array_values($grupos);
+            $sessao['limites'] = [
+                'carga'          => LIMITE_AUMENTO_CARGA * 100,
+                'volume_aviso'   => LIMITE_VOLUME_AVISO * 100,
+                'volume_janela'  => LIMITE_VOLUME_JANELA * 100,
+                'nivel'          => $nivel,
+                'faixa_series'   => faixaSeries($nivel),
+            ];
             $sessao['segundos_decorridos'] = max(0, time() - strtotime($sessao['data_inicio']));
             responder($sessao);
         }

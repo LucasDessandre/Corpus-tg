@@ -639,6 +639,19 @@ input[type="range"] { width: 100%; accent-color: var(--perigo); height: 28px; }
 .peso-linha .entrada-peso span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--t3); font-size: 13px; }
 .painel-acoes { display: grid; gap: 10px; }
 
+.series-semana { display: grid; gap: 8px; }
+.series-semana ul { list-style: none; display: grid; gap: 4px; }
+.series-semana li {
+  display: grid; grid-template-columns: 1fr auto 104px; align-items: center; gap: 10px;
+  padding: 6px 10px; border-radius: 8px; background: var(--elevado); font-size: 13.5px;
+}
+.series-semana li b { font-family: var(--fonte-titulo); font-size: 15px; }
+.series-semana li small { font-size: 11.5px; font-weight: 700; text-align: right; }
+.series-semana li.dentro small { color: var(--ok); }
+.series-semana li.abaixo small { color: var(--t3); }
+.series-semana li.acima { background: var(--alerta-10); }
+.series-semana li.acima small { color: var(--alerta); }
+
 .lista-treino { display: grid; gap: 12px; }
 .item-treino { border-left: 3px solid var(--destaque); padding: 16px 18px; display: grid; gap: 14px; }
 .item-treino-topo { display: flex; align-items: center; gap: 12px; }
@@ -694,8 +707,16 @@ input[type="range"] { width: 100%; accent-color: var(--perigo); height: 28px; }
 .registro-campos input { text-align: center; font-family: var(--fonte-titulo); font-size: 18px; font-weight: 700; }
 .registro-campos .campo > label { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--t3); font-weight: 700; }
 .registro.salvo .btn-salvar { background: var(--ok-10); color: var(--ok); border-color: rgba(61,221,140,.4); }
-.aviso-carga { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--alerta); }
-.aviso-carga svg { width: 15px; height: 15px; }
+.info-volume { font-size: 12.5px; color: var(--t3); line-height: 1.5; }
+.info-volume b { color: var(--t2); font-weight: 600; }
+.avisos-carga { list-style: none; display: grid; gap: 6px; }
+.avisos-carga li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--alerta); line-height: 1.45; }
+.avisos-carga svg { width: 15px; height: 15px; margin-top: 2px; }
+.motivos { list-style: none; display: grid; gap: 8px; }
+.motivos li {
+  padding: 10px 12px; border-radius: var(--r-sm); font-size: 14px; color: #F2CFA6;
+  background: var(--alerta-10); border: 1px solid rgba(255,160,51,.3);
+}
 
 .dica-seguranca { display: flex; gap: 14px; align-items: flex-start; }
 .dica-seguranca p { color: var(--t2); font-size: 14px; }

@@ -345,6 +345,11 @@ const Corpus = (() => {
   const PESO_PADRAO = 70;
   const SEG_POR_REP = 3;
 
+  /* RF 10, camada 3: séries semanais recomendadas por grupo muscular.
+     Mesmos valores de FAIXAS_SERIES_SEMANAIS em api/_funcoes.php. */
+  const FAIXAS_SERIES = { 'Iniciante': [8, 12], 'Intermediário': [10, 16], 'Avançado': [12, 20] };
+  const faixaSeries = (nivel) => FAIXAS_SERIES[nivel] || FAIXAS_SERIES.Iniciante;
+
   function calorias({ met = 5, peso, series, reps, descanso = 90 }) {
     const kg = Number(peso) > 0 ? Number(peso) : PESO_PADRAO;
     const tempoMin = (series * (reps * SEG_POR_REP + descanso)) / 60;
@@ -397,6 +402,6 @@ const Corpus = (() => {
     api, exigirLogin, sair, armazenamento, treinoAtual,
     icone, montarCasca, toast, abrirModal, confirmar,
     esc, num, compacto, nivelClasse, iniciais, data, dataRelativa,
-    calorias, youtubeId, tocarVideo, miniatura,
+    calorias, faixaSeries, youtubeId, tocarVideo, miniatura,
   };
 })();
