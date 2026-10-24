@@ -32,6 +32,17 @@ Trabalho de Graduação — Fatec Araçatuba, ADS, 2026 — Heitor Scavassa Barb
 
 Usuário e senha do MySQL ficam em `api/config.php` (padrão do XAMPP: `root`, sem senha).
 
+### Depois de alterar CSS ou JS
+
+Os navegadores guardam CSS e JS em cache, e uma página nova pode rodar com um script antigo e quebrar.
+Depois de editar qualquer arquivo em `assets/css` ou `assets/js`, atualize a versão nas páginas:
+
+```bash
+python tools/versionar.py
+```
+
+O script troca o `?v=...` de todas as referências nos `.html`, o que obriga o navegador a baixar os arquivos de novo. O `.htaccess` da raiz também manda o navegador revalidar HTML, CSS e JS a cada acesso.
+
 ## Estrutura
 
 ```

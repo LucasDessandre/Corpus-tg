@@ -134,6 +134,7 @@ const Corpus = (() => {
     ajuda:      svg('<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>'),
     sair:       svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
     bandeira:   svg('<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>'),
+    filtro:     svg('<path d="M4 6h16M7 12h10M10 18h4"/>', 'stroke-width="2.4"'),
     escudo:     svg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'),
   };
 
@@ -148,7 +149,7 @@ const Corpus = (() => {
   ];
 
   const LOGO = `<a class="logo" href="index.html" aria-label="Corpus — início">
-      <span class="logo-marca">CO<i>RPUS</i></span><span class="logo-beta">Beta</span>
+      <span class="logo-marca">CO<i>RPUS</i></span>
     </a>`;
 
   function montarCasca({ ativa } = {}) {
@@ -185,29 +186,15 @@ const Corpus = (() => {
     rodape.className = 'rodape';
     rodape.innerHTML = `
       <div class="wrap">
-        <div class="rodape-colunas">
-          <div class="rodape-marca">
-            <span class="logo-marca">CO<i>RPUS</i></span>
-            <p>Plataforma web de apoio a praticantes de musculação, com foco na prevenção de lesões e na prática segura e autônoma.</p>
-          </div>
+        <div class="aviso-rodape" role="note">
+          <span class="ico-caixa" style="--cor:var(--alerta)">${icone.alerta}</span>
           <div>
-            <h4>Navegação</h4>
-            <ul>
-              ${NAV.map((n) => `<li><a href="${n.href}">${n.rotulo}</a></li>`).join('')}
-              <li><a href="perfil.html">Minha conta</a></li>
-            </ul>
-          </div>
-          <div>
-            <h4>O projeto</h4>
-            <ul>
-              <li>Trabalho de Graduação — 2026</li>
-              <li>Fatec Araçatuba</li>
-              <li>Análise e Desenvolvimento de Sistemas</li>
-            </ul>
+            <h2>Aviso importante</h2>
+            <p>O conteúdo do Corpus tem finalidade educativa e <b>não substitui a avaliação de um profissional de educação física ou de saúde</b>. Em caso de dor persistente, interrompa o exercício e procure orientação.</p>
           </div>
         </div>
-        <p class="aviso-rodape"><b>Aviso:</b> o conteúdo do Corpus tem finalidade educativa e não substitui a avaliação de um profissional de educação física ou de saúde. Em caso de dor persistente, interrompa o exercício e procure orientação.</p>
         <div class="rodape-fim">
+          <span class="logo-marca">CO<i>RPUS</i></span>
           <span>© 2026 Corpus — Treine certo, evolua sempre.</span>
           <span>Heitor Scavassa Barbosa · Lucas Grauth Dessandre</span>
         </div>
