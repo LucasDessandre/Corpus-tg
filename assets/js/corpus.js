@@ -194,9 +194,10 @@ const Corpus = (() => {
           </div>
         </div>
         <div class="rodape-fim">
-          <span class="logo-marca">CO<i>RPUS</i></span>
-          <span>© 2026 Corpus — Treine certo, evolua sempre.</span>
-          <span>Heitor Scavassa Barbosa · Lucas Grauth Dessandre</span>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%;">
+             <span class="logo-marca">CO<i>RPUS</i></span>
+             <span>© 2026 Corpus — Treine certo, evolua sempre.</span>
+          </div>       
         </div>
       </div>`;
 
@@ -247,6 +248,7 @@ const Corpus = (() => {
      Modais
      abrirModal(html) devolve { el, fechar }. Fecha com Esc ou clique no fundo.
      ------------------------------------------------------------------------ */
+  const pilhaModais = [];
   function abrirModal(html, classe = '') {
     const fundo = document.createElement('div');
     fundo.className = 'modal-fundo';
@@ -254,9 +256,15 @@ const Corpus = (() => {
     document.body.appendChild(fundo);
     const anterior = document.activeElement;
 
-    const aoTeclar = (e) => { if (e.key === 'Escape') fechar(); };
+    /* Com um modal sobre outro (ex.: confirmação dentro do detalhe), o Esc
+       fecha só o de cima */
+    pilhaModais.push(fundo);
+    const aoTeclar = (e) => { if (e.key === 'Escape' && pilhaModais.at(-1) === fundo) fechar(); };
     function fechar() {
+      const i = pilhaModais.indexOf(fundo);
+      if (i < 0) return;   // já fechado
       document.removeEventListener('keydown', aoTeclar);
+      pilhaModais.splice(i, 1);
       fundo.remove();
       anterior?.focus?.();
       fundo.dispatchEvent(new Event('fechado'));

@@ -74,6 +74,18 @@
   function render() {
     const t = estado.atual;
     raiz.innerHTML = `
+      ${estado.treinos.length ? `
+        <div class="seletor-treinos">
+          <label class="campo-rotulo" for="treinoSel">Treino selecionado</label>
+          <div class="seletor-linha">
+            <select id="treinoSel">
+              ${estado.treinos.map((x) => `
+                <option value="${x.id_treino}"${x.id_treino === t.id_treino ? ' selected' : ''}>${esc(x.nome)} (${x.itens.length} exercício${x.itens.length === 1 ? '' : 's'})</option>`).join('')}
+              ${t.id_treino ? '' : '<option value="" selected>Novo treino (não salvo)</option>'}
+            </select>
+            <button class="btn btn-secundario" id="novo" type="button"${t.id_treino ? '' : ' disabled'}>${icone.mais} Novo treino</button>
+          </div>
+        </div>` : ''}
       <div class="grade-treino">
         <aside class="card painel-treino" aria-label="Resumo do treino">
           <div class="campo">
@@ -107,13 +119,6 @@
         </aside>
 
         <div class="coluna">
-          ${estado.treinos.length ? `
-            <div class="chips" id="treinos" role="toolbar" aria-label="Meus treinos">
-              ${estado.treinos.map((x) => `
-                <button class="chip" data-id="${x.id_treino}" aria-pressed="${x.id_treino === t.id_treino}">${esc(x.nome)}</button>`).join('')}
-              <button class="chip" data-id="novo" aria-pressed="${!t.id_treino}">${icone.mais} Novo treino</button>
-            </div>` : ''}
-
           <section>
             <div class="linha-titulo">
               <h2 class="titulo-secao">Exercícios</h2>
@@ -265,6 +270,21 @@
     }
   });
 
+  /* Troca de treino pelo seletor; se o usuário desistir de descartar as
+     alterações, o seletor volta para o treino aberto */
+  raiz.addEventListener('change', async (e) => {
+    if (e.target.id !== 'treinoSel') return;
+    const sel = e.target;
+    if (!(await podeTrocar())) { sel.value = estado.atual.id_treino ?? ''; return; }
+    abrir(estado.treinos.find((x) => x.id_treino === Number(sel.value)));
+  });
+
+  async function podeTrocar() {
+    return !estado.alterado || Corpus.confirmar({
+      titulo: 'Descartar alterações?', texto: 'Você alterou este treino e ainda não salvou.', ok: 'Descartar', perigo: true,
+    });
+  }
+
   /* Valor fora do limite volta ao último válido ao sair do campo */
   raiz.addEventListener('focusout', (e) => {
     const st = e.target.closest?.('.stepper');
@@ -307,13 +327,10 @@
       return;
     }
 
-    if (alvo.closest('#treinos')) {
-      if (estado.alterado && !(await Corpus.confirmar({
-        titulo: 'Descartar alterações?', texto: 'Você alterou este treino e ainda não salvou.', ok: 'Descartar', perigo: true,
-      }))) return;
-      const id = alvo.dataset.id;
-      abrir(id === 'novo' ? novoTreino() : estado.treinos.find((x) => x.id_treino === Number(id)));
-      if (id === 'novo') raiz.querySelector('#nome').focus();
+    if (alvo.id === 'novo') {
+      if (!(await podeTrocar())) return;
+      abrir(novoTreino());
+      raiz.querySelector('#nome').focus();
       return;
     }
 

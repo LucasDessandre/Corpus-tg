@@ -455,6 +455,13 @@ input[type="range"] { width: 100%; accent-color: var(--perigo); height: 28px; }
 .selo-hoje::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .seletor-treino select { min-height: 40px; min-width: 220px; font-size: 14px; }
 
+/* Meu Treino: seletor do treino em edição */
+.seletor-treinos { display: grid; gap: 8px; max-width: 640px; margin-bottom: 24px; }
+.seletor-linha { display: flex; gap: 10px; flex-wrap: wrap; }
+.seletor-linha select { flex: 1 1 220px; min-width: 0; font-weight: 600; }
+.seletor-linha .btn { flex: 0 0 auto; }
+@media (max-width: 420px) { .seletor-linha .btn { flex: 1 1 100%; } }
+
 .progresso { display: grid; gap: 8px; }
 .progresso-topo { display: flex; justify-content: space-between; font-size: 13px; color: var(--t3); }
 .progresso-topo b { color: var(--destaque); font-weight: 600; }

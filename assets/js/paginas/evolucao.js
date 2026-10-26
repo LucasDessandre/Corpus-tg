@@ -17,6 +17,8 @@
   const raiz = document.getElementById('conteudo');
   const btnExportar = document.getElementById('exportar');
   btnExportar.insertAdjacentHTML('afterbegin', icone.baixar);
+  const btnLimpar = document.getElementById('limpar');
+  btnLimpar.insertAdjacentHTML('afterbegin', icone.lixeira);
   let dados = null;
 
   const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -165,9 +167,44 @@
         <div><b>${num(s.calorias_estimadas)}</b><span>Kcal est.</span></div>
       </div>
       ${s.exercicios.length ? `<ul class="lista-detalhe">${s.exercicios.map(exercicioFeito).join('')}</ul>`
-        : '<p class="ajuda">Nenhuma carga registrada neste treino.</p>'}`;
+        : '<p class="ajuda">Nenhuma carga registrada neste treino.</p>'}
+      <button class="btn btn-perigo-suave btn-bloco" type="button" data-remover-sessao>${icone.lixeira} Remover treino</button>`;
     ligarFechar(m);
+    m.el.querySelector('[data-remover-sessao]').addEventListener('click', () => removerSessao(s, m));
   }
+
+  /* Remove um treino do histórico, sempre com confirmação */
+  async function removerSessao(s, m) {
+    const ok = await Corpus.confirmar({
+      titulo: 'Remover este treino?',
+      texto: `"${esc(s.nome_treino)}" de ${esc(quando(s.data_inicio))} será apagado do histórico, junto com as cargas
+              registradas nele. Esta ação não pode ser desfeita.`,
+      ok: 'Remover', perigo: true,
+    });
+    if (!ok) return;
+    const r = await api.del(`sessoes.php?id=${s.id_sessao}`);
+    if (!r.ok) { toast(r.erro, 'erro'); return; }
+    m.fechar();
+    toast(r.mensagem);
+    carregar();
+  }
+
+  btnLimpar.addEventListener('click', async () => {
+    const ok = await Corpus.confirmar({
+      titulo: 'Limpar todo o histórico?',
+      texto: `Todos os treinos finalizados e as cargas registradas serão apagados, e a evolução volta do zero.
+              Seus treinos montados em Meu Treino e os registros de desconforto continuam.
+              <b>Esta ação não pode ser desfeita.</b>`,
+      ok: 'Apagar histórico', perigo: true,
+    });
+    if (!ok) return;
+    btnLimpar.disabled = true;
+    const r = await api.del('sessoes.php?acao=historico');
+    btnLimpar.disabled = false;
+    if (!r.ok) { toast(r.erro, 'erro'); return; }
+    toast(r.dados.removidos ? r.mensagem : 'Não havia treinos no histórico.');
+    carregar();
+  });
 
   function exercicioFeito(e) {
     return `

@@ -7,6 +7,9 @@
    GET  sessoes.php                     → últimas sessões finalizadas
    POST sessoes.php?acao=iniciar        { id_treino }
    POST sessoes.php?acao=finalizar      { id_sessao }
+   GET  sessoes.php?acao=detalhe&id=ID  → treino já feito, como foi registrado
+   DELETE sessoes.php?id=ID             → remove um treino finalizado
+   DELETE sessoes.php?acao=historico    → apaga todo o histórico de treinos
    ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
@@ -123,6 +126,49 @@ switch (metodo() . ':' . acao()) {
 
         $sessao['exercicios'] = $exercicios;
         responder($sessao);
+
+    /* Remove um treino já feito (tela Evolução). Os registros de carga e o
+       gasto calórico saem junto (ON DELETE CASCADE); os desconfortos ficam,
+       só perdem o vínculo com o registro. O histórico da semana é refeito. */
+    case 'DELETE:':
+        $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+        $sessao = $id ? buscarSessaoDoUsuario($idUsuario, $id) : null;
+        if (!$sessao) falhar('Treino não encontrado.', 404);
+        if ($sessao['status'] !== 'Finalizado') falhar('Finalize o treino antes de removê-lo.', 409);
+
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('DELETE FROM sessao_treino WHERE id_sessao = ?')->execute([$id]);
+            atualizarHistoricoSemana($idUsuario, inicioDaSemana($sessao['data_inicio']));
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        responder(null, 'Treino removido do histórico.');
+
+    /* Limpa todo o histórico: treinos finalizados, cargas registradas, gasto
+       calórico e o resumo semanal. Treino em andamento e desconfortos ficam. */
+    case 'DELETE:historico':
+        $pdo->beginTransaction();
+        try {
+            $st = $pdo->prepare("DELETE FROM sessao_treino WHERE id_usuario = ? AND status = 'Finalizado'");
+            $st->execute([$idUsuario]);
+            $removidos = $st->rowCount();
+            $pdo->prepare(
+                "DELETE FROM registro_carga
+                  WHERE id_usuario = ?
+                    AND (id_sessao IS NULL
+                         OR id_sessao NOT IN (SELECT id_sessao FROM sessao_treino WHERE status = 'Em andamento'))"
+            )->execute([$idUsuario]);
+            $pdo->prepare('DELETE FROM gasto_caloricos WHERE id_usuario = ? AND id_sessao IS NULL')->execute([$idUsuario]);
+            $pdo->prepare('DELETE FROM historico_evolucao WHERE id_usuario = ?')->execute([$idUsuario]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        responder(['removidos' => $removidos], 'Histórico de treinos apagado.');
 
     case 'POST:iniciar':
         $d = entrada();
