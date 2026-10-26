@@ -81,6 +81,49 @@ switch (metodo() . ':' . acao()) {
         $st->execute([$idUsuario]);
         responder($st->fetchAll());
 
+    /* Detalhe de um treino já feito (tela Evolução): exercícios como foram
+       registrados naquela sessão — e não como está o treino hoje. */
+    case 'GET:detalhe':
+        $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+        $sessao = $id ? buscarSessaoDoUsuario($idUsuario, $id) : null;
+        if (!$sessao) falhar('Treino não encontrado.', 404);
+
+        $st = $pdo->prepare(
+            'SELECT rc.id_registro_carga, rc.id_exercicio, e.nome, e.url_thumb, g.nome AS grupo,
+                    rc.carga_utilizada, rc.repeticoes_feitas, rc.series_feitas, rc.alerta_sobrecarga,
+                    rc.carga_utilizada * rc.repeticoes_feitas * rc.series_feitas AS volume,
+                    gc.resultado AS kcal
+               FROM registro_carga rc
+               JOIN exercicio e      ON e.id_exercicio = rc.id_exercicio
+               JOIN grupo_muscular g ON g.id_grupo_muscular = e.id_grupo_muscular
+               LEFT JOIN gasto_caloricos gc ON gc.id_sessao = rc.id_sessao AND gc.id_exercicio = rc.id_exercicio
+               LEFT JOIN item_treino it ON it.id_treino = ? AND it.id_exercicio = rc.id_exercicio
+              WHERE rc.id_sessao = ?
+              ORDER BY COALESCE(it.ordem_execucao, 999), rc.data_registro'
+        );
+        $st->execute([$sessao['id_treino'], $id]);
+        $exercicios = $st->fetchAll();
+
+        /* Desconfortos ligados aos registros desta sessão */
+        $st = $pdo->prepare(
+            'SELECT rl.id_registro_carga, rl.id_exercicio, rl.local_lesao, rl.tipo_desconforto, rl.intensidade_dor
+               FROM registro_lesao rl
+              WHERE rl.id_usuario = ?
+                AND (rl.id_registro_carga IN (SELECT id_registro_carga FROM registro_carga WHERE id_sessao = ?)
+                     OR (rl.id_registro_carga IS NULL AND rl.data_registro BETWEEN ? AND ?))'
+        );
+        $st->execute([$idUsuario, $id, $sessao['data_inicio'], $sessao['data_fim'] ?? agora()]);
+        $dores = $st->fetchAll();
+        foreach ($exercicios as &$ex) {
+            $ex['desconfortos'] = array_values(array_filter($dores, fn ($d) =>
+                (int) $d['id_registro_carga'] === (int) $ex['id_registro_carga']
+                || ($d['id_registro_carga'] === null && (int) $d['id_exercicio'] === (int) $ex['id_exercicio'])));
+        }
+        unset($ex);
+
+        $sessao['exercicios'] = $exercicios;
+        responder($sessao);
+
     case 'POST:iniciar':
         $d = entrada();
         $idTreino = inteiro($d, 'id_treino', 1, PHP_INT_MAX);
