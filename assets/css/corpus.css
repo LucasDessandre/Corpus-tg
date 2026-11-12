@@ -492,15 +492,10 @@ input[type="range"] { width: 100%; accent-color: var(--perigo); height: 28px; }
 .estatistica .num { font-family: var(--fonte-titulo); font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--t1); }
 .estatistica .num small { font-size: 14px; color: var(--t3); font-weight: 500; margin-left: 2px; }
 .estatistica .leg { font-size: 13px; color: var(--t2); }
-.estatistica .delta { font-size: 12.5px; color: var(--ok); font-weight: 600; }
-.estatistica .delta.neg { color: var(--t3); }
 .lista-estatisticas { display: grid; gap: 0; padding: 6px 22px; }
 .lista-estatisticas .estatistica { padding: 16px 0; }
 .lista-estatisticas .estatistica + .estatistica { border-top: 1px solid var(--linha); }
 
-.frase { border-left: 3px solid var(--destaque); padding: 4px 0 4px 16px; }
-.frase b { display: block; font-family: var(--fonte-titulo); font-size: 17px; font-weight: 600; }
-.frase span { color: var(--t3); font-size: 14px; }
 
 .atalhos { display: grid; gap: 10px; }
 .atalho {
@@ -788,10 +783,11 @@ input[type="range"] { width: 100%; accent-color: var(--perigo); height: 28px; }
 .metrica .num { font-family: var(--fonte-titulo); font-size: 32px; font-weight: 700; line-height: 1; }
 .metrica .num small { font-size: 15px; color: var(--t3); font-weight: 500; margin-left: 4px; }
 .metrica .leg { font-size: 13.5px; color: var(--t2); }
-.metrica .delta { font-size: 12.5px; font-weight: 600; }
-.metrica .delta.sobe { color: var(--ok); }
-.metrica .delta.desce { color: var(--alerta); }
-.metrica .delta.igual { color: var(--t3); }
+/* Comparação com a semana passada (Início e Evolução) */
+.delta { display: flex; align-items: flex-start; gap: 4px; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.delta svg { width: 13px; height: 13px; flex: none; margin-top: 2px; }
+.delta.sobe { color: var(--ok); }
+.delta.igual { color: var(--t3); }
 
 .grafico-cabeca { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
 .grafico-cabeca h2 { font-size: 17px; }

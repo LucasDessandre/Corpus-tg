@@ -12,13 +12,6 @@
 
   const raiz = document.getElementById('conteudo');
 
-  const FRASES = [
-    ['"A técnica é o que separa o treino do progresso."', 'Cada repetição perfeita conta.'],
-    ['"Carga sobe com o tempo; lesão chega de uma vez."', 'Progrida aos poucos, semana a semana.'],
-    ['"Dor não é sinal de evolução."', 'Sentiu algo estranho? Registre e ajuste.'],
-    ['"Constância vence intensidade."', 'O melhor treino é o que você consegue repetir.'],
-  ];
-
   async function carregar() {
     const id = treinoAtual.get();
     const r = await api.get('inicio.php' + (id ? `?id_treino=${id}` : ''));
@@ -28,7 +21,6 @@
 
   function render({ usuario, treinos, treino_hoje: treino, sessao_ativa: ativa, semana }) {
     const primeiroNome = usuario.nome_usuario.split(' ')[0];
-    const [frase, sub] = FRASES[new Date().getDate() % FRASES.length];
 
     document.getElementById('saudacao').innerHTML = `Olá, <span>${esc(primeiroNome)}</span>`;
     document.getElementById('subtitulo').innerHTML =
@@ -55,15 +47,13 @@
             <h2 class="titulo-secao">Resumo da semana</h2>
             <div class="card lista-estatisticas">
               ${estatistica(icone.calendario, 'var(--destaque)', semana.treinos, '', 'treinos realizados',
-                delta(semana.treinos - semana.treinos_semana_passada, '', 'vs. semana passada'))}
+                Corpus.comparaSemana(semana.treinos, semana.treinos_semana_passada, (v) => `${num(v)} treino${v === 1 ? '' : 's'}`))}
               ${estatistica(icone.peso, 'var(--ok)', volumeCurto(semana.volume), semana.volume >= 1000 ? 't' : 'kg', 'de carga total movida',
-                delta(semana.volume - semana.volume_semana_passada, 'kg', 'vs. semana passada'))}
+                Corpus.comparaSemana(semana.volume, semana.volume_semana_passada, (v) => `${volumeCurto(v)} ${v >= 1000 ? 't' : 'kg'}`))}
               ${estatistica(icone.fogo, 'var(--alerta)', semana.dias_seguidos, semana.dias_seguidos === 1 ? 'dia' : 'dias', 'seguidos de treino',
-                semana.dias_seguidos >= 3 ? '<span class="delta">Mantenha o ritmo!</span>' : '')}
+                semana.dias_seguidos >= 3 ? '<span class="delta sobe">Mantenha o ritmo!</span>' : '')}
             </div>
           </section>
-
-          <div class="frase"><b>${esc(frase)}</b><span>${esc(sub)}</span></div>
 
           <nav class="atalhos" aria-label="Atalhos">
             ${atalho('biblioteca.html', icone.livro, 'Biblioteca de exercícios', 'Vídeos e orientações técnicas')}
@@ -143,14 +133,6 @@
   /* Volume em toneladas a partir de 1000 kg */
   function volumeCurto(v) {
     return v >= 1000 ? num(v / 1000, 1) : num(v, 1);
-  }
-
-  function delta(dif, unidade = '', sufixo = '') {
-    if (!dif) return '';
-    const sinal = dif > 0 ? '+' : '−';
-    const abs = Math.abs(dif);
-    const valor = unidade === 'kg' ? volumeCurto(abs) + (abs >= 1000 ? 't' : 'kg') : num(abs);
-    return `<span class="delta${dif < 0 ? ' neg' : ''}">${sinal}${valor} ${sufixo}</span>`;
   }
 
   async function iniciar(idTreino) {

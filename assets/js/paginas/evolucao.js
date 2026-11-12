@@ -9,7 +9,7 @@
 (async () => {
   'use strict';
 
-  const { api, esc, num, compacto, icone, toast, miniatura } = Corpus;
+  const { api, esc, num, compacto, comparaSemana, icone, toast, miniatura } = Corpus;
 
   Corpus.montarCasca({ ativa: 'evolucao.html' });
   await Corpus.exigirLogin();
@@ -45,11 +45,14 @@
           <h2 class="titulo-secao">Resumo da semana</h2>
         </div>
         <div class="metricas">
-          ${metrica(icone.calendario, 'var(--destaque)', num(atual.treinos), '', 'treinos concluídos', atual.treinos - anterior.treinos, (v) => num(Math.abs(v)))}
+          ${metrica(icone.calendario, 'var(--destaque)', num(atual.treinos), '', 'treinos concluídos',
+                    comparaSemana(atual.treinos, anterior.treinos, (v) => `${num(v)} treino${v === 1 ? '' : 's'}`))}
           ${metrica(icone.peso, 'var(--ok)', atual.volume >= 1000 ? num(atual.volume / 1000, 1) : num(atual.volume), atual.volume >= 1000 ? 't' : 'kg',
-                    'de carga total movida', atual.volume - anterior.volume, (v) => peso(Math.abs(v)))}
-          ${metrica(icone.fogo, 'var(--alerta)', compacto(atual.kcal), 'kcal', 'de gasto calórico estimado', atual.kcal - anterior.kcal, (v) => `${num(Math.abs(v))} kcal`)}
-          ${metrica(icone.relogio, 'var(--dica)', num(atual.minutos), 'min', 'de tempo de treino', atual.minutos - anterior.minutos, (v) => `${num(Math.abs(v))} min`)}
+                    'de carga total movida', comparaSemana(atual.volume, anterior.volume, peso))}
+          ${metrica(icone.fogo, 'var(--alerta)', compacto(atual.kcal), 'kcal', 'de gasto calórico estimado',
+                    comparaSemana(atual.kcal, anterior.kcal, (v) => `${num(v)} kcal`))}
+          ${metrica(icone.relogio, 'var(--dica)', num(atual.minutos), 'min', 'de tempo de treino',
+                    comparaSemana(atual.minutos, anterior.minutos, (v) => `${num(v)} min`))}
         </div>
       </section>
 
@@ -86,15 +89,13 @@
     }
   }
 
-  function metrica(ico, cor, valor, unidade, legenda, dif, fmt) {
-    const delta = !dif ? '<span class="delta igual">igual à semana anterior</span>'
-      : `<span class="delta ${dif > 0 ? 'sobe' : 'desce'}">${dif > 0 ? '+' : '−'}${fmt(dif)} vs. semana anterior</span>`;
+  function metrica(ico, cor, valor, unidade, legenda, comparacao) {
     return `
       <div class="card metrica">
         <span class="ico-caixa" style="--cor:${cor}">${ico}</span>
         <span class="num">${valor}${unidade ? `<small>${unidade}</small>` : ''}</span>
         <span class="leg">${legenda}</span>
-        ${delta}
+        ${comparacao}
       </div>`;
   }
 

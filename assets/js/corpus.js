@@ -310,6 +310,16 @@ const Corpus = (() => {
   /* 2200 → "2,2k" */
   const compacto = (v) => (v >= 1000 ? num(v / 1000, 1) + 'k' : num(v));
 
+  /* Comparação com a semana passada em linguagem simples (telas Início e
+     Evolução). A semana atual ainda está em andamento, então ficar abaixo
+     não aparece como queda: só informa quanto foi a semana passada. */
+  function comparaSemana(atual, anterior, fmt) {
+    const dif = Math.round((atual - anterior) * 10) / 10;
+    if (dif > 0) return `<span class="delta sobe">${icone.cima}<span>${fmt(dif)} a mais que na semana passada</span></span>`;
+    if (dif === 0 && atual > 0) return '<span class="delta igual">Igual à semana passada</span>';
+    return `<span class="delta igual">Semana passada: ${fmt(anterior)}</span>`;
+  }
+
   const nivelClasse = (nivel) =>
     String(nivel || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -396,7 +406,7 @@ const Corpus = (() => {
   return {
     api, exigirLogin, sair, armazenamento, treinoAtual,
     icone, montarCasca, toast, abrirModal, confirmar,
-    esc, num, compacto, nivelClasse, iniciais, data, dataRelativa,
+    esc, num, compacto, comparaSemana, nivelClasse, iniciais, data, dataRelativa,
     calorias, faixaSeries, youtubeId, tocarVideo, miniatura,
   };
 })();
