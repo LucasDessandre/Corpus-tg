@@ -3,7 +3,7 @@
      RF 10  limite seguro em três camadas, calculado em tempo real:
             1. carga > 30% da última sessão do exercício        → janela
             2. volume semanal (VTT) do grupo muscular > 12% da base → aviso;
-               ao cruzar 25%                                     → janela
+               ao atingir 25%                                    → janela
             3. séries semanais do grupo acima da faixa do nível   → aviso
             Os limites vêm da API (api/_funcoes.php), que repete a validação.
      RF 9   botão "Senti dor" → registro do desconforto vinculado à carga
@@ -58,10 +58,9 @@
     raiz.innerHTML = `
       <div class="card dica-seguranca">
         <span class="ico-caixa" style="--cor:var(--alerta)">${icone.escudo}</span>
-        <p><b>Progressão segura:</b> o Corpus avisa quando a carga sobe mais de ${num(L.carga)}% em relação à última sessão,
-          quando o volume semanal (carga × repetições × séries) de um grupo muscular passa de ${num(L.volume_aviso)}% acima
-          das semanas anteriores e quando as séries da semana passam da faixa recomendada para o nível
-          ${esc(L.nivel)} (${L.faixa_series[0]} a ${L.faixa_series[1]} séries por grupo).</p>
+        <p><b>Progressão segura:</b> o Corpus avisa se a carga subir mais de ${num(L.carga)}% de uma vez, se o volume
+          da semana crescer rápido demais ou se as séries passarem do recomendado para o seu nível
+          (${L.faixa_series[0]} a ${L.faixa_series[1]} por grupo muscular).</p>
       </div>
 
       ${sessao.itens.length
@@ -130,6 +129,7 @@
   const vttRegistro = (item) => item.registro
     ? item.registro.carga_utilizada * item.registro.repeticoes_feitas * (item.registro.series_feitas ?? item.numero_series)
     : 0;
+  const qtdSeries = (n) => `${n} série${n === 1 ? '' : 's'}`;
   const seriesRegistro = (item) => (item.registro ? (item.registro.series_feitas ?? item.numero_series) : 0);
 
   /* Camada 1: percentual de aumento da carga sobre a última sessão (ou null) */
@@ -156,15 +156,34 @@
 
     let nivel = 'ok', pct = null;
     if (g.volume_base > 0) {
-      const pAntes = (antes / g.volume_base - 1) * 100;
-      pct = (depois / g.volume_base - 1) * 100;
-      if (pct > L.volume_janela && pAntes <= L.volume_janela) nivel = 'janela';
+      /* arredonda a 0,1% para 25% exatos não escaparem por erro de ponto flutuante */
+      const pAntes = Math.round((antes / g.volume_base - 1) * 1000) / 10;
+      pct = Math.round((depois / g.volume_base - 1) * 1000) / 10;
+      if (pct >= L.volume_janela && pAntes < L.volume_janela) nivel = 'janela';
       else if (pct > L.volume_aviso) nivel = 'aviso';
     }
     return {
       grupo: g.grupo, base: g.volume_base, semana: depois, pct, nivel,
       series, faixa: L.faixa_series, acima: series > L.faixa_series[1],
     };
+  }
+
+  /* Por que o volume passou do limite, em linguagem simples. A conta é da
+     semana inteira: um treino anterior do mesmo grupo também entra, por isso
+     reduzir a carga deste exercício nem sempre basta. */
+  function explicarVolume(item, carga, v) {
+    const g = grupoDe(item);
+    const partes = [];
+    if (g.outro_treino) {
+      const d = Corpus.data(g.outro_treino);
+      const quando = d.toDateString() === new Date().toDateString() ? 'hoje, em outro treino'
+        : `nesta semana (${d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })})`;
+      partes.push(`Você já treinou ${esc(v.grupo)} ${quando}.`);
+    }
+    const menor = item.ultima_carga && carga > 0 && carga < item.ultima_carga.carga_utilizada;
+    partes.push(`Somando este exercício, o volume de ${esc(v.grupo)} na semana fica <b>${num(v.pct)}%</b> acima das últimas semanas` +
+      `${menor ? ', mesmo com a carga menor que a do último treino' : ''}.`);
+    return partes.join(' ');
   }
 
   function analisar(item, carga, reps, preenchido = true) {
@@ -180,19 +199,27 @@
     const a = analisar(item, carga, reps, campo !== '');
     const v = a.volume;
     const L = sessao.limites;
-    const mostraPct = v.pct !== null && v.semana > 0;
 
+    /* Status do volume em linguagem simples: a tonelagem e a base ficam só
+       no cálculo; o percentual aparece apenas quando o volume sobe rápido. */
+    const [classe, status] = v.pct === null ? ['', 'sem semanas anteriores para comparar o volume']
+      : v.pct > L.volume_aviso ? ['subindo', `volume ${num(v.pct)}% acima das últimas semanas`]
+      : v.pct >= 0 ? ['ritmo', 'volume no ritmo das últimas semanas']
+      : ['', 'volume abaixo das últimas semanas'];
     card.querySelector('[data-info]').innerHTML =
-      `<b>${esc(v.grupo)}</b> nesta semana: ${num(v.semana)} kg de volume` +
-      (v.base > 0 ? ` (base ${num(v.base)} kg${mostraPct ? `, ${v.pct >= 0 ? '+' : ''}${num(v.pct)}%` : ''})` : ' (sem semana anterior para comparar)') +
-      ` · ${v.series} séries (faixa ${v.faixa[0]}–${v.faixa[1]})`;
+      `<b>${esc(v.grupo)}</b> nesta semana: ${qtdSeries(v.series)} (recomendado ${v.faixa[0]} a ${v.faixa[1]})` +
+      ` · <span class="status-volume ${classe}">${status}</span>`;
 
     const avisos = [];
     if (a.carga !== null) {
       avisos.push(`Carga ${num(a.carga)}% acima da última sessão (limite ${num(L.carga)}%).`);
     }
-    if (v.pct !== null && v.pct > L.volume_aviso) {
-      avisos.push(`Volume semanal de ${esc(v.grupo)} ${num(v.pct)}% acima da base (aviso a partir de ${num(L.volume_aviso)}%; confirmação acima de ${num(L.volume_janela)}%).`);
+    /* Entre 12% e 25% basta o status laranja na linha; o aviso aparece a
+       partir de 25%. A confirmação é pedida uma vez por grupo na semana. */
+    if (v.pct !== null && v.pct >= L.volume_janela) {
+      avisos.push(v.nivel === 'janela'
+        ? `${explicarVolume(item, carga, v)} Ao salvar, o Corpus vai pedir confirmação.`
+        : `O volume de ${esc(v.grupo)} nesta semana já está ${num(v.pct)}% acima das últimas semanas.`);
     }
     if (v.acima) {
       avisos.push(`${v.series} séries de ${esc(v.grupo)} nesta semana, acima da faixa recomendada para o nível ${esc(L.nivel)} (${v.faixa[0]}–${v.faixa[1]}).`);
@@ -249,7 +276,7 @@
     /* Cenário alternativo A: aumento acima do limite → confirmação antes de salvar */
     if (!confirmar) {
       const a = analisar(item, carga, reps);
-      const motivos = motivosJanela(a.carga, a.volume);
+      const motivos = motivosJanela(item, carga, a.carga, a.volume);
       if (motivos.length) {
         if (!(await confirmarSobrecarga(card, item, motivos, a.carga !== null))) return;
         confirmar = true;
@@ -268,7 +295,7 @@
       /* A API repete a validação: se o alerta passou batido aqui (por exemplo,
          outro treino salvo em paralelo), ela devolve 409 com os números dela. */
       if (r.alerta_sobrecarga) {
-        const motivos = motivosJanela(r.aumento_percentual, r.volume && { ...r.volume, pct: r.volume.aumento_percentual });
+        const motivos = motivosJanela(item, carga, r.aumento_percentual, r.volume && { ...r.volume, pct: r.volume.aumento_percentual });
         if (await confirmarSobrecarga(card, item, motivos, r.aumento_percentual !== null)) return salvar(card, true);
         return;
       }
@@ -283,14 +310,14 @@
     toast(r.mensagem);   // Msg10
   }
 
-  function motivosJanela(pctCarga, volume) {
+  function motivosJanela(item, carga, pctCarga, volume) {
     const L = sessao.limites;
     const motivos = [];
     if (pctCarga !== null && pctCarga !== undefined) {
       motivos.push(`A carga está <b>${num(pctCarga)}%</b> acima da última sessão (limite ${num(L.carga)}%).`);
     }
     if (volume && volume.nivel === 'janela') {
-      motivos.push(`O volume semanal de <b>${esc(volume.grupo)}</b> ficaria <b>${num(volume.pct)}%</b> acima das semanas anteriores (limite ${num(L.volume_janela)}%).`);
+      motivos.push(`${explicarVolume(item, carga, volume)} O limite é ${num(L.volume_janela)}%.`);
     }
     return motivos;
   }

@@ -43,17 +43,27 @@ switch (metodo() . ':' . acao()) {
                muscular do treino, sem esta sessão — a tela soma os registros
                desta sessão e calcula os avisos em tempo real. */
             $semana = inicioDaSemana();
+            /* Último registro do grupo nesta semana fora desta sessão: a tela
+               explica que o volume somado vem também desse outro treino. */
+            $stOutro = $pdo->prepare(
+                'SELECT MAX(rc.data_registro)
+                   FROM registro_carga rc JOIN exercicio e ON e.id_exercicio = rc.id_exercicio
+                  WHERE rc.id_usuario = ? AND e.id_grupo_muscular = ? AND rc.data_registro >= ?
+                    AND (rc.id_sessao IS NULL OR rc.id_sessao <> ?)'
+            );
             $grupos = [];
             foreach ($itens as $item) {
                 $g = (int) $item['id_grupo_muscular'];
                 if (isset($grupos[$g])) continue;
                 $outras = volumeSemanaGrupo($idUsuario, $g, $semana, $id);
+                $stOutro->execute([$idUsuario, $g, $semana, $id]);
                 $grupos[$g] = [
                     'id_grupo_muscular' => $g,
                     'grupo'             => $item['grupo'],
                     'volume_base'       => round(baseVolumeGrupo($idUsuario, $g, $semana), 1),
                     'volume_outras'     => round($outras['vtt'], 1),
                     'series_outras'     => $outras['series'],
+                    'outro_treino'      => $stOutro->fetchColumn() ?: null,
                 ];
             }
             $st = $pdo->prepare('SELECT nivel_experiencia FROM usuario WHERE id_usuario = ?');

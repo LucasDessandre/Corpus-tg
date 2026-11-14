@@ -93,6 +93,14 @@ switch (acao()) {
             $_SESSION = [];
             falhar('Sessão expirada. Faça login novamente.', 401);
         }
+        /* Treino em andamento: todas as telas mostram uma faixa para voltar a ele */
+        $st = db()->prepare(
+            "SELECT id_sessao, nome_treino, data_inicio
+               FROM sessao_treino WHERE id_usuario = ? AND status = 'Em andamento'
+              ORDER BY data_inicio DESC LIMIT 1"
+        );
+        $st->execute([$id]);
+        $u['sessao_ativa'] = $st->fetch() ?: null;
         responder($u);
 
     default:

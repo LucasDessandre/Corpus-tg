@@ -45,6 +45,8 @@
 
   --largura: 1180px;
   --topo-altura: 68px;
+  --faixa-treino: 0px;   /* altura da faixa "Treino em andamento", quando aparece */
+  --topo-total: calc(var(--topo-altura) + var(--faixa-treino));
 
   color-scheme: dark;
 }
@@ -54,7 +56,7 @@
    -------------------------------------------------------------------------- */
 *, *::before, *::after { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--topo-altura) + 16px); }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--topo-total) + 16px); }
 
 /* Nada pode ficar mais largo que a tela: se algo estourar, o celular passa a
    permitir "afastar" a página e o topo/rodapé desalinham. `clip` (e não
@@ -103,7 +105,7 @@ svg { flex: none; }
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--linha);
 }
-.topo .wrap { display: flex; align-items: center; gap: 32px; height: var(--topo-altura); }
+.topo > .wrap { display: flex; align-items: center; gap: 32px; height: var(--topo-altura); }
 
 .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--t1); }
 .logo-marca { font-family: var(--fonte-titulo); font-weight: 700; font-size: 22px; letter-spacing: 0.06em; }
@@ -147,8 +149,21 @@ svg { flex: none; }
 
 .burger { display: none; }
 
+/* Faixa "Treino em andamento": fica dentro da barra superior, em todas as telas */
+html.treino-ativo { --faixa-treino: 39px; }
+.faixa-treino { border-top: 1px solid var(--destaque-25); background: var(--destaque-10); }
+.faixa-treino a { display: flex; align-items: center; gap: 10px; height: 38px; font-size: 13.5px; color: var(--t2); }
+.faixa-treino b { color: var(--destaque); font-weight: 700; }
+.ft-texto { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ft-acao { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; color: var(--t1); white-space: nowrap; }
+.ft-acao svg { width: 16px; height: 16px; }
+.faixa-treino a:hover .ft-acao { color: var(--destaque); }
+.pulso { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--destaque); animation: pulsar 1.6s ease-in-out infinite; }
+@keyframes pulsar { 50% { opacity: .3; } }
+@media (max-width: 600px) { .ft-nome { display: none; } }
+
 .gaveta {
-  position: fixed; top: var(--topo-altura); left: 0; right: 0; z-index: 39;
+  position: fixed; top: var(--topo-total); left: 0; right: 0; z-index: 39;
   background: var(--fundo-2); border-bottom: 1px solid var(--linha);
   padding: 8px 0 16px; display: none;
 }
@@ -215,12 +230,12 @@ svg { flex: none; }
 @media (min-width: 1000px) {
   .grade-inicio     { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; }
   .grade-treino     { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
-  .grade-treino > .painel-treino { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--topo-altura) + 24px); }
+  .grade-treino > .painel-treino { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--topo-total) + 24px); }
   .grade-treino > .coluna { grid-column: 1; grid-row: 1; }
   .grade-perfil     { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
-  .grade-perfil > .cartao-perfil { position: sticky; top: calc(var(--topo-altura) + 24px); }
+  .grade-perfil > .cartao-perfil { position: sticky; top: calc(var(--topo-total) + 24px); }
   .ficha            { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
-  .ficha-midia      { position: sticky; top: calc(var(--topo-altura) + 24px); }
+  .ficha-midia      { position: sticky; top: calc(var(--topo-total) + 24px); }
 }
 @media (min-width: 860px) {
   .grade-2 { grid-template-columns: 1fr 1fr; align-items: start; }
@@ -761,6 +776,8 @@ input[type="range"] { width: 100%; accent-color: var(--perigo); height: 28px; }
 .registro.salvo .btn-salvar { background: var(--ok-10); color: var(--ok); border-color: rgba(61,221,140,.4); }
 .info-volume { font-size: 12.5px; color: var(--t3); line-height: 1.5; }
 .info-volume b { color: var(--t2); font-weight: 600; }
+.status-volume.ritmo { color: var(--ok); }
+.status-volume.subindo { color: var(--alerta); font-weight: 600; }
 .avisos-carga { list-style: none; display: grid; gap: 6px; }
 .avisos-carga li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--alerta); line-height: 1.45; }
 .avisos-carga svg { width: 15px; height: 15px; margin-top: 2px; }
@@ -830,8 +847,56 @@ input[type="range"] { width: 100%; accent-color: var(--perigo); height: 28px; }
 }
 .detalhe-ponto .quando { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--t3); }
 .detalhe-ponto b { color: var(--t1); font-size: 16px; }
-.resumo-linha { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13.5px; color: var(--t3); margin-top: 10px; }
-.resumo-linha b { color: var(--t1); }
+.detalhe-ponto .var { font-size: 13px; font-weight: 600; color: var(--t3); margin-left: 4px; }
+.detalhe-ponto .var.sobe { color: var(--ok); }
+.detalhe-ponto .var.desce { color: var(--alerta); }
+.forca-ponto { display: grid; gap: 2px; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--linha-2); }
+.forca-ponto b { font-size: 15px; }
+.forca-ponto small { font-size: 12px; color: var(--t3); }
+
+/* Força estimada: destaques acima do gráfico */
+.resumo-forca { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.resumo-forca > div { display: grid; gap: 2px; padding: 12px; border-radius: var(--r-sm); background: var(--elevado); border: 1px solid var(--linha); }
+.resumo-forca span { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t3); }
+.resumo-forca b { font-family: var(--fonte-titulo); font-size: 22px; font-weight: 700; color: var(--t1); white-space: nowrap; }
+.resumo-forca b.sobe { color: var(--ok); }
+.resumo-forca b.desce { color: var(--alerta); }
+.resumo-forca small { font-size: 12px; color: var(--t3); }
+.linha-grafico .anel-recorde { fill: none; stroke: var(--ok); stroke-width: 2; }
+
+.legenda-grafico { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12.5px; color: var(--t3); }
+.legenda-grafico span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda-grafico i { width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid var(--destaque); background: var(--fundo); }
+.legenda-grafico .lg-recorde { width: 15px; height: 15px; border: 2px solid var(--ok); box-shadow: inset 0 0 0 2px var(--fundo), inset 0 0 0 5px var(--destaque); }
+.legenda-grafico .lg-alerta { border-color: var(--alerta); }
+
+.explica { margin-top: 12px; font-size: 14px; color: var(--t2); }
+.explica summary { cursor: pointer; width: fit-content; font-weight: 600; color: var(--destaque); }
+.explica p { margin-top: 8px; }
+.explica b { color: var(--t1); }
+
+@media (max-width: 480px) {
+  .resumo-forca { gap: 6px; }
+  .resumo-forca > div { padding: 10px 8px; }
+  .resumo-forca span { font-size: 10.5px; letter-spacing: .03em; }
+  .resumo-forca b { font-size: 17px; }
+  .resumo-forca small { font-size: 11px; }
+}
+
+/* Séries da semana por grupo muscular, sobre a faixa do nível */
+.grupos-faixa { list-style: none; display: grid; gap: 14px; }
+.gf-topo { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--t2); }
+.gf-topo b { color: var(--t1); }
+.gf-trilho { position: relative; height: 10px; margin: 6px 0 4px; border-radius: 6px; background: var(--elevado); border: 1px solid var(--linha); overflow: hidden; }
+.gf-faixa { position: absolute; top: 0; bottom: 0; background: var(--ok); opacity: .18; }
+.gf-trilho i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--destaque); }
+.grupos-faixa small { font-size: 12px; font-weight: 600; color: var(--t3); }
+.grupos-faixa .dentro i { background: var(--ok); }
+.grupos-faixa .dentro small { color: var(--ok); }
+.grupos-faixa .acima i { background: var(--alerta); }
+.grupos-faixa .acima small { color: var(--alerta); }
+.legenda-faixa { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.amostra-faixa { flex: none; width: 22px; height: 10px; border-radius: 3px; background: var(--ok); opacity: .35; }
 
 .nota-curta { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
 .nota-curta svg { width: 14px; height: 14px; }

@@ -48,8 +48,8 @@
             <div class="card lista-estatisticas">
               ${estatistica(icone.calendario, 'var(--destaque)', semana.treinos, '', 'treinos realizados',
                 Corpus.comparaSemana(semana.treinos, semana.treinos_semana_passada, (v) => `${num(v)} treino${v === 1 ? '' : 's'}`))}
-              ${estatistica(icone.peso, 'var(--ok)', volumeCurto(semana.volume), semana.volume >= 1000 ? 't' : 'kg', 'de carga total movida',
-                Corpus.comparaSemana(semana.volume, semana.volume_semana_passada, (v) => `${volumeCurto(v)} ${v >= 1000 ? 't' : 'kg'}`))}
+              ${estatistica(icone.peso, 'var(--ok)', num(semana.series), '', 'séries feitas',
+                Corpus.comparaSemana(semana.series, semana.series_semana_passada, (v) => `${num(v)} série${v === 1 ? '' : 's'}`))}
               ${estatistica(icone.fogo, 'var(--alerta)', semana.dias_seguidos, semana.dias_seguidos === 1 ? 'dia' : 'dias', 'seguidos de treino',
                 semana.dias_seguidos >= 3 ? '<span class="delta sobe">Mantenha o ritmo!</span>' : '')}
             </div>
@@ -57,7 +57,7 @@
 
           <nav class="atalhos" aria-label="Atalhos">
             ${atalho('biblioteca.html', icone.livro, 'Biblioteca de exercícios', 'Vídeos e orientações técnicas')}
-            ${atalho('evolucao.html', icone.grafico, 'Minha evolução', 'Volume semanal e progressão de carga')}
+            ${atalho('evolucao.html', icone.grafico, 'Minha evolução', 'Séries por semana e força estimada')}
           </nav>
         </aside>
       </div>`;
@@ -128,11 +128,6 @@
 
   function atalho(href, ico, titulo, sub) {
     return `<a class="atalho" href="${href}"><span class="ico-caixa">${ico}</span><div><b>${titulo}</b><small>${sub}</small></div>${icone.chevron}</a>`;
-  }
-
-  /* Volume em toneladas a partir de 1000 kg */
-  function volumeCurto(v) {
-    return v >= 1000 ? num(v / 1000, 1) : num(v, 1);
   }
 
   async function iniciar(idTreino) {

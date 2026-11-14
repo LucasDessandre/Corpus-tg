@@ -87,7 +87,7 @@ switch (metodo()) {
 
         /* Marca o registro que ficou acima do limite seguro com a confirmação do usuário. */
         $acimaDoLimite = $aumento !== null
-            || ($volume['aumento_percentual'] !== null && $volume['aumento_percentual'] > LIMITE_VOLUME_JANELA * 100);
+            || ($volume['aumento_percentual'] !== null && $volume['aumento_percentual'] >= LIMITE_VOLUME_JANELA * 100);
 
         /* Um registro por exercício por sessão: salvar de novo atualiza. */
         $st = $pdo->prepare('SELECT id_registro_carga FROM registro_carga WHERE id_sessao = ? AND id_exercicio = ?');

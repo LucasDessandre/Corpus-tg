@@ -65,13 +65,13 @@ $st = $pdo->prepare(
 $st->execute([$idUsuario]);
 $sessaoAtiva = $st->fetch() ?: null;
 
-/* Resumo da semana (esta x anterior) */
+/* Resumo da semana (esta x anterior): treinos finalizados e séries registradas */
 $estaSemana = inicioDaSemana();
 $semanaPassada = (new DateTimeImmutable($estaSemana))->modify('-7 days')->format('Y-m-d');
 $proxima = (new DateTimeImmutable($estaSemana))->modify('+7 days')->format('Y-m-d');
 
 $st = $pdo->prepare(
-    "SELECT COUNT(*) AS treinos, COALESCE(SUM(volume_total), 0) AS volume
+    "SELECT COUNT(*) AS treinos
        FROM sessao_treino
       WHERE id_usuario = ? AND status = 'Finalizado' AND data_inicio >= ? AND data_inicio < ?"
 );
@@ -108,8 +108,8 @@ responder([
     'semana'       => [
         'treinos'                => (int) $atual['treinos'],
         'treinos_semana_passada' => (int) $anterior['treinos'],
-        'volume'                 => (float) $atual['volume'],
-        'volume_semana_passada'  => (float) $anterior['volume'],
+        'series'                 => seriesSemana($idUsuario, $estaSemana),
+        'series_semana_passada'  => seriesSemana($idUsuario, $semanaPassada),
         'dias_seguidos'          => $sequencia,
     ],
 ]);

@@ -74,7 +74,33 @@ const Corpus = (() => {
     const r = await api.get('auth.php?acao=sessao');
     if (!r.ok) { irParaLogin(); throw new Error('não autenticado'); }
     preencherUsuario(r.dados);
+    mostrarTreinoAtivo(r.dados.sessao_ativa);
     return r.dados;
+  }
+
+  /* Faixa "Treino em andamento" abaixo da barra superior, em todas as telas
+     menos a do próprio treino, com o tempo decorrido e o atalho para voltar. */
+  function mostrarTreinoAtivo(s) {
+    const topo = document.querySelector('.topo');
+    if (!s || !topo || /acompanhamento\.html$/.test(location.pathname)) return;
+    const inicio = data(s.data_inicio);
+    const faixa = document.createElement('div');
+    faixa.className = 'faixa-treino';
+    faixa.innerHTML = `
+      <div class="wrap">
+        <a href="acompanhamento.html?sessao=${s.id_sessao}">
+          <span class="pulso" aria-hidden="true"></span>
+          <span class="ft-texto"><b>Treino em andamento</b><span class="ft-nome"> · ${esc(s.nome_treino)}</span> · <span data-tempo></span></span>
+          <span class="ft-acao">Voltar<span class="ft-nome"> ao treino</span> ${icone.chevron}</span>
+        </a>
+      </div>`;
+    topo.appendChild(faixa);
+    document.documentElement.classList.add('treino-ativo');
+
+    const tempo = faixa.querySelector('[data-tempo]');
+    const atualizar = () => { tempo.textContent = `${Math.max(0, Math.floor((Date.now() - inicio) / 60000))} min`; };
+    atualizar();
+    setInterval(atualizar, 30000);
   }
 
   async function sair() {
@@ -320,6 +346,17 @@ const Corpus = (() => {
     return `<span class="delta igual">Semana passada: ${fmt(anterior)}</span>`;
   }
 
+  /* Força estimada (1RM): a carga máxima que a pessoa levantaria uma vez,
+     pela fórmula de Epley, carga × (1 + reps ÷ 30). Com 1 repetição a
+     própria carga já é o máximo. Acima de 12 repetições a estimativa perde
+     precisão (LeSuer et al., 1997). */
+  const REPS_PRECISAS = 12;
+  function forcaEstimada(carga, reps) {
+    carga = Number(carga); reps = Number(reps);
+    if (!(reps > 0)) return null;
+    return reps === 1 ? carga : carga * (1 + reps / 30);
+  }
+
   const nivelClasse = (nivel) =>
     String(nivel || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -406,7 +443,7 @@ const Corpus = (() => {
   return {
     api, exigirLogin, sair, armazenamento, treinoAtual,
     icone, montarCasca, toast, abrirModal, confirmar,
-    esc, num, compacto, comparaSemana, nivelClasse, iniciais, data, dataRelativa,
+    esc, num, compacto, comparaSemana, forcaEstimada, REPS_PRECISAS, nivelClasse, iniciais, data, dataRelativa,
     calorias, faixaSeries, youtubeId, tocarVideo, miniatura,
   };
 })();

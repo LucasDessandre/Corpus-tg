@@ -186,6 +186,34 @@ function volumeSemanaGrupo(int $idUsuario, int $idGrupo, string $semanaInicio, ?
     return ['vtt' => (float) $r['vtt'], 'series' => (int) $r['series']];
 }
 
+/* Séries registradas na semana, por grupo muscular — todos os grupos, com
+   zero nos não treinados. Mesmo critério da camada 3; é a métrica de volume
+   mostrada nas telas Início e Evolução (RF 11). */
+function seriesSemanaPorGrupo(int $idUsuario, string $semanaInicio): array
+{
+    $fim = (new DateTimeImmutable($semanaInicio))->modify('+7 days')->format('Y-m-d');
+    $st = db()->prepare(
+        'SELECT g.id_grupo_muscular, g.nome AS grupo, COALESCE(SUM(rc.series_feitas), 0) AS series
+           FROM grupo_muscular g
+           LEFT JOIN exercicio e ON e.id_grupo_muscular = g.id_grupo_muscular
+           LEFT JOIN registro_carga rc ON rc.id_exercicio = e.id_exercicio
+                AND rc.id_usuario = ? AND rc.data_registro >= ? AND rc.data_registro < ?
+          GROUP BY g.id_grupo_muscular, g.nome
+          ORDER BY g.id_grupo_muscular'
+    );
+    $st->execute([$idUsuario, $semanaInicio, $fim]);
+    return array_map(fn ($g) => [
+        'id_grupo_muscular' => (int) $g['id_grupo_muscular'],
+        'grupo'             => $g['grupo'],
+        'series'            => (int) $g['series'],
+    ], $st->fetchAll());
+}
+
+function seriesSemana(int $idUsuario, string $semanaInicio): int
+{
+    return array_sum(array_column(seriesSemanaPorGrupo($idUsuario, $semanaInicio), 'series'));
+}
+
 /* Base da camada 2: maior VTT do grupo entre as semanas anteriores. */
 function baseVolumeGrupo(int $idUsuario, int $idGrupo, string $semanaInicio): float
 {
@@ -203,16 +231,17 @@ function faixaSeries(string $nivel): array
 }
 
 /* Classifica o aumento de volume em 'ok', 'aviso' ou 'janela'. A janela só
-   aparece no registro que faz a semana cruzar o limite (antes ≤ 25% < depois). */
+   aparece no registro que faz a semana atingir o limite (antes < 25% ≤ depois). */
 function nivelVolume(float $base, float $antes, float $depois): array
 {
     if ($base <= 0) {
         return ['nivel' => 'ok', 'aumento_percentual' => null];
     }
-    $pAntes = $antes / $base - 1;
-    $pDepois = $depois / $base - 1;
+    /* arredonda a 0,1% para 25% exatos não escaparem por erro de ponto flutuante */
+    $pAntes = round($antes / $base - 1, 3);
+    $pDepois = round($depois / $base - 1, 3);
     $nivel = 'ok';
-    if ($pDepois > LIMITE_VOLUME_JANELA && $pAntes <= LIMITE_VOLUME_JANELA) $nivel = 'janela';
+    if ($pDepois >= LIMITE_VOLUME_JANELA && $pAntes < LIMITE_VOLUME_JANELA) $nivel = 'janela';
     elseif ($pDepois > LIMITE_VOLUME_AVISO) $nivel = 'aviso';
     return ['nivel' => $nivel, 'aumento_percentual' => round($pDepois * 100, 1)];
 }
