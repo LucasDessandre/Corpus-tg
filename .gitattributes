@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Scripts de apoio ao desenvolvimento, fora da contagem de linguagens do GitHub
+tools/** linguist-detectable=false
