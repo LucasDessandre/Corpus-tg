@@ -5,6 +5,8 @@
             2. volume semanal (VTT) do grupo muscular > 12% da base → aviso;
                ao atingir 25%                                    → janela
             3. séries semanais do grupo acima da faixa do nível   → aviso
+            + reps feitas acima do dobro da meta do treino        → janela
+              (não depende de histórico; máximo de 25 reps por série)
             Os limites vêm da API (api/_funcoes.php), que repete a validação.
      RF 9   botão "Senti dor" → registro do desconforto vinculado à carga
    ============================================================================= */
@@ -91,7 +93,7 @@
           </div>
           <div class="campo">
             <label for="reps-${item.id_exercicio}">Reps feitas</label>
-            <input type="number" id="reps-${item.id_exercicio}" data-reps inputmode="numeric" min="0" max="200"
+            <input type="number" id="reps-${item.id_exercicio}" data-reps inputmode="numeric" min="0" max="${sessao.limites.reps_max}"
                    value="${reg ? reg.repeticoes_feitas : item.numero_repeticoes}">
           </div>
           <button class="btn btn-primario btn-salvar" type="button" data-salvar>${rotuloSalvar(!!reg)}</button>
@@ -186,8 +188,17 @@
     return partes.join(' ');
   }
 
+  /* Reps feitas acima do dobro da meta: erro de digitação ou salto de esforço.
+     Vale desde a primeira semana, sem depender de histórico. */
+  const repsAcimaDaMeta = (item, reps) =>
+    item.numero_repeticoes > 0 && reps > item.numero_repeticoes * sessao.limites.reps_fator;
+
   function analisar(item, carga, reps, preenchido = true) {
-    return { carga: aumentoCarga(item, carga), volume: analisarVolume(item, carga, reps, preenchido) };
+    return {
+      carga: aumentoCarga(item, carga),
+      volume: analisarVolume(item, carga, reps, preenchido),
+      reps: repsAcimaDaMeta(item, reps),
+    };
   }
 
   /* Linha informativa e avisos discretos de um cartão */
@@ -213,6 +224,11 @@
     const avisos = [];
     if (a.carga !== null) {
       avisos.push(`Carga ${num(a.carga)}% acima da última sessão (limite ${num(L.carga)}%).`);
+    }
+    if (reps > L.reps_max) {
+      avisos.push(`O máximo é ${L.reps_max} repetições por série.`);
+    } else if (a.reps) {
+      avisos.push(`${reps} repetições, mais que o dobro da meta (${item.numero_repeticoes}). Ao salvar, o Corpus vai pedir confirmação.`);
     }
     /* Entre 12% e 25% basta o status laranja na linha; o aviso aparece a
        partir de 25%. A confirmação é pedida uma vez por grupo na semana. */
@@ -243,7 +259,7 @@
   });
 
   /* Janela de confirmação (cenário alternativo A) com os motivos */
-  function alertaSobrecarga(motivos) {
+  function alertaSobrecarga(motivos, soReps = false) {
     return new Promise((resolve) => {
       let escolha = 'reduzir';
       const m = Corpus.abrirModal(`
@@ -252,7 +268,7 @@
         <p><b>Aviso:</b> aumentos bruscos de carga ou de volume são a principal causa de lesões articulares e tendinopatias. Recomendamos uma progressão gradual.</p>
         <div class="acoes">
           <button class="btn btn-fantasma" data-r="reduzir" autofocus>Vou reduzir</button>
-          <button class="btn btn-primario" data-r="manter">Manter carga</button>
+          <button class="btn btn-primario" data-r="manter">${soReps ? 'Manter repetições' : 'Manter carga'}</button>
         </div>`, 'modal-alerta');
       m.el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-r]');
@@ -272,13 +288,15 @@
 
     if (!(carga >= 0)) { toast('Informe a carga utilizada.', 'erro'); inputCarga.focus(); return; }
     if (!(reps >= 0)) { toast('Informe as repetições feitas.', 'erro'); return; }
+    const L = sessao.limites;
+    if (reps > L.reps_max) { toast(`O máximo é ${L.reps_max} repetições por série.`, 'erro'); return; }
 
     /* Cenário alternativo A: aumento acima do limite → confirmação antes de salvar */
     if (!confirmar) {
       const a = analisar(item, carga, reps);
-      const motivos = motivosJanela(item, carga, a.carga, a.volume);
+      const motivos = motivosJanela(item, carga, a.carga, a.volume, a.reps ? reps : null);
       if (motivos.length) {
-        if (!(await confirmarSobrecarga(card, item, motivos, a.carga !== null))) return;
+        if (!(await confirmarSobrecarga(card, item, motivos, a.carga !== null, a.reps))) return;
         confirmar = true;
       }
     }
@@ -295,8 +313,9 @@
       /* A API repete a validação: se o alerta passou batido aqui (por exemplo,
          outro treino salvo em paralelo), ela devolve 409 com os números dela. */
       if (r.alerta_sobrecarga) {
-        const motivos = motivosJanela(item, carga, r.aumento_percentual, r.volume && { ...r.volume, pct: r.volume.aumento_percentual });
-        if (await confirmarSobrecarga(card, item, motivos, r.aumento_percentual !== null)) return salvar(card, true);
+        const motivos = motivosJanela(item, carga, r.aumento_percentual, r.volume && { ...r.volume, pct: r.volume.aumento_percentual },
+          r.reps_acima_meta ? reps : null);
+        if (await confirmarSobrecarga(card, item, motivos, r.aumento_percentual !== null, !!r.reps_acima_meta)) return salvar(card, true);
         return;
       }
       toast(r.erro, 'erro');
@@ -310,11 +329,15 @@
     toast(r.mensagem);   // Msg10
   }
 
-  function motivosJanela(item, carga, pctCarga, volume) {
+  /* repsAcima = reps digitadas quando passam do dobro da meta (ou null) */
+  function motivosJanela(item, carga, pctCarga, volume, repsAcima = null) {
     const L = sessao.limites;
     const motivos = [];
     if (pctCarga !== null && pctCarga !== undefined) {
       motivos.push(`A carga está <b>${num(pctCarga)}%</b> acima da última sessão (limite ${num(L.carga)}%).`);
+    }
+    if (repsAcima !== null) {
+      motivos.push(`Você registrou <b>${repsAcima} repetições</b> e a meta do treino é ${item.numero_repeticoes}. Confira se digitou certo.`);
     }
     if (volume && volume.nivel === 'janela') {
       motivos.push(`${explicarVolume(item, carga, volume)} O limite é ${num(L.volume_janela)}%.`);
@@ -322,20 +345,28 @@
     return motivos;
   }
 
-  /* Mostra a janela; "Vou reduzir" sugere um valor e devolve false */
-  async function confirmarSobrecarga(card, item, motivos, porCarga) {
-    const escolha = await alertaSobrecarga(motivos);
+  /* Mostra a janela; "Vou reduzir" sugere valores e devolve false */
+  async function confirmarSobrecarga(card, item, motivos, porCarga, porReps = false) {
+    const escolha = await alertaSobrecarga(motivos, porReps && !porCarga && motivos.length === 1);
     if (escolha !== 'reduzir') return true;
     const inputCarga = card.querySelector('[data-carga]');
+    const inputReps = card.querySelector('[data-reps]');
+    const sugestoes = [];
     if (porCarga && item.ultima_carga) {
       const sugerida = Math.round(item.ultima_carga.carga_utilizada * 1.1 * 2) / 2;   // +10%, múltiplo de 0,5
       inputCarga.value = sugerida;
-      toast(`Sugestão: ${num(sugerida, 1)} kg (+10%). Ajuste e salve.`);
-    } else {
-      toast('Reduza a carga ou as repetições para manter o volume da semana dentro do limite.');
+      sugestoes.push(`${num(sugerida, 1)} kg (+10%)`);
     }
-    inputCarga.dispatchEvent(new Event('input', { bubbles: true }));
-    inputCarga.focus();
+    if (porReps) {
+      inputReps.value = item.numero_repeticoes;
+      sugestoes.push(`${item.numero_repeticoes} repetições (meta)`);
+    }
+    toast(sugestoes.length
+      ? `Sugestão: ${sugestoes.join(' e ')}. Ajuste e salve.`
+      : 'Reduza a carga ou as repetições para manter o volume da semana dentro do limite.');
+    const alvo = porReps && !porCarga ? inputReps : inputCarga;
+    alvo.dispatchEvent(new Event('input', { bubbles: true }));
+    alvo.focus();
     return false;
   }
 

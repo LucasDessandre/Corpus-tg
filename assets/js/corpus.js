@@ -351,6 +351,8 @@ const Corpus = (() => {
      própria carga já é o máximo. Acima de 12 repetições a estimativa perde
      precisão (LeSuer et al., 1997). */
   const REPS_PRECISAS = 12;
+  /* Máximo de repetições por série, na meta e nas reps feitas (LIMITE_REPS da API) */
+  const REPS_MAX = 25;
   function forcaEstimada(carga, reps) {
     carga = Number(carga); reps = Number(reps);
     if (!(reps > 0)) return null;
@@ -443,7 +445,7 @@ const Corpus = (() => {
   return {
     api, exigirLogin, sair, armazenamento, treinoAtual,
     icone, montarCasca, toast, abrirModal, confirmar,
-    esc, num, compacto, comparaSemana, forcaEstimada, REPS_PRECISAS, nivelClasse, iniciais, data, dataRelativa,
+    esc, num, compacto, comparaSemana, forcaEstimada, REPS_PRECISAS, REPS_MAX, nivelClasse, iniciais, data, dataRelativa,
     calorias, faixaSeries, youtubeId, tocarVideo, miniatura,
   };
 })();

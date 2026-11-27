@@ -310,8 +310,8 @@
     /* Destaques: o que o usuário quer saber antes de ler o gráfico */
     const resumo = `
       <div class="resumo-forca">
-        <div><span>Última carga</span><b>${kg(ultima.carga)}</b><small>em ${ddmm(ultima.data)}</small></div>
-        <div><span>Maior carga</span><b>${kg(max)}</b><small>em ${ddmm(pts[maior].data)}</small></div>
+        <div><span>Última carga</span><b>${num(ultima.carga, 1)} kg</b><small>em ${ddmm(ultima.data)}</small></div>
+        <div><span>Maior carga</span><b>${num(max, 1)} kg</b><small>em ${ddmm(pts[maior].data)}</small></div>
         <div><span>Evolução</span>
           ${pts.length > 1
             ? `<b class="${evolucao > 0.5 ? 'sobe' : evolucao < -0.5 ? 'desce' : ''}">${evolucao > 0 ? '+' : ''}${num(evolucao)}%</b><small>desde ${ddmm(primeira.data)}</small>`
@@ -337,7 +337,7 @@
 
     const svg = `
       <svg width="${L}" height="${A}" viewBox="0 0 ${L} ${A}" role="img" tabindex="0"
-           aria-label="Carga usada: de ${kg(primeira.carga)} para ${kg(ultima.carga)}, maior carga ${kg(max)}. Use as setas para percorrer os treinos.">
+           aria-label="Carga usada: de ${num(primeira.carga, 1)} kg para ${num(ultima.carga, 1)} kg, maior carga ${num(max, 1)} kg. Use as setas para percorrer os treinos.">
         ${[y1, (y0 + y1) / 2, y0].map((v) => `
           <line class="eixo" x1="${M.e}" x2="${L - M.d}" y1="${y(v)}" y2="${y(v)}"/>
           <text class="rot-eixo" x="${M.e - 8}" y="${y(v) + 4}" text-anchor="end">${kg(v)}</text>`).join('')}

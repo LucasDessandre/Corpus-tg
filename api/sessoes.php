@@ -78,6 +78,8 @@ switch (metodo() . ':' . acao()) {
                 'volume_janela'  => LIMITE_VOLUME_JANELA * 100,
                 'nivel'          => $nivel,
                 'faixa_series'   => faixaSeries($nivel),
+                'reps_max'       => LIMITE_REPS,
+                'reps_fator'     => FATOR_REPS_META,
             ];
             $sessao['segundos_decorridos'] = max(0, time() - strtotime($sessao['data_inicio']));
             responder($sessao);

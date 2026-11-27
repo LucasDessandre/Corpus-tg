@@ -156,7 +156,7 @@
         </div>
         <div class="item-treino-corpo">
           ${stepper('Séries', 'numero_series', i.numero_series, 1, 20)}
-          ${stepper('Repetições', 'numero_repeticoes', i.numero_repeticoes, 1, 100)}
+          ${stepper('Repetições', 'numero_repeticoes', i.numero_repeticoes, 1, Corpus.REPS_MAX)}
           <p class="kcal-item">${icone.fogo} <b data-kcal>~${num(estimar(i).kcal)} kcal</b></p>
         </div>
       </article>`).join('');

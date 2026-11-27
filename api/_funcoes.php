@@ -16,8 +16,12 @@ const NIVEIS = ['Iniciante', 'Intermediário', 'Avançado'];
       a volta de uma semana de descarga não conte como aumento.
    3. Faixa semanal por nível: séries do grupo muscular na semana acima do
       teto recomendado para o nível de experiência → aviso discreto.
-      Faixas: Baz-Valle et al. (2022); Teixeira et al. (2018). */
+      Faixas: Baz-Valle et al. (2022); Teixeira et al. (2018).
+   Conferência das repetições: reps feitas acima do dobro da meta do treino →
+   janela. Não depende de histórico, então vale desde a primeira semana. */
 const LIMITE_AUMENTO_CARGA = 0.30;
+const LIMITE_REPS          = 25;   // máximo de repetições por série (meta e reps feitas)
+const FATOR_REPS_META      = 2;    // reps feitas > 2 × meta → confirmação
 const LIMITE_VOLUME_AVISO  = 0.12;
 const LIMITE_VOLUME_JANELA = 0.25;
 const SEMANAS_BASE_VOLUME  = 2;
@@ -223,6 +227,12 @@ function baseVolumeGrupo(int $idUsuario, int $idGrupo, string $semanaInicio): fl
         $base = max($base, volumeSemanaGrupo($idUsuario, $idGrupo, $semana->modify("-$i weeks")->format('Y-m-d'))['vtt']);
     }
     return $base;
+}
+
+/* Reps feitas muito acima da meta: erro de digitação ou salto de esforço. */
+function repsAcimaDaMeta(int $reps, int $meta): bool
+{
+    return $meta > 0 && $reps > $meta * FATOR_REPS_META;
 }
 
 function faixaSeries(string $nivel): array

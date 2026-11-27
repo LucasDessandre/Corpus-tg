@@ -110,7 +110,7 @@ switch (metodo()) {
             $validos[] = [
                 'id_exercicio' => $idEx,
                 'series'       => inteiro($item, 'numero_series', 1, 20),
-                'reps'         => inteiro($item, 'numero_repeticoes', 1, 100),
+                'reps'         => inteiro($item, 'numero_repeticoes', 1, LIMITE_REPS),
                 'descanso'     => inteiro($item, 'tempo_descanso_seg', 0, 600, false) ?? 90,
             ];
         }

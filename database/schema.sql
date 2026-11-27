@@ -110,7 +110,7 @@ CREATE TABLE item_treino (
         REFERENCES exercicio (id_exercicio),
     CONSTRAINT uk_item_treino_ordem UNIQUE (id_treino, ordem_execucao),
     CONSTRAINT ck_item_treino_series CHECK (numero_series BETWEEN 1 AND 20),
-    CONSTRAINT ck_item_treino_reps CHECK (numero_repeticoes BETWEEN 1 AND 100),
+    CONSTRAINT ck_item_treino_reps CHECK (numero_repeticoes BETWEEN 1 AND 25),
     CONSTRAINT ck_item_treino_descanso CHECK (tempo_descanso_seg BETWEEN 0 AND 600)
 ) ENGINE = InnoDB;
 
@@ -163,7 +163,7 @@ CREATE TABLE registro_carga (
     CONSTRAINT fk_registro_carga_sessao FOREIGN KEY (id_sessao)
         REFERENCES sessao_treino (id_sessao) ON DELETE CASCADE,
     CONSTRAINT ck_registro_carga_carga CHECK (carga_utilizada >= 0 AND carga_utilizada <= 1000),
-    CONSTRAINT ck_registro_carga_reps CHECK (repeticoes_feitas BETWEEN 0 AND 200)
+    CONSTRAINT ck_registro_carga_reps CHECK (repeticoes_feitas BETWEEN 0 AND 25)
 ) ENGINE = InnoDB;
 
 CREATE INDEX ix_registro_carga_usuario_ex ON registro_carga (id_usuario, id_exercicio, data_registro);
