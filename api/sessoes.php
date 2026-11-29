@@ -1,16 +1,4 @@
 <?php
-/* =============================================================================
-   Sessões de treino (tela Acompanhamento)
-
-   GET  sessoes.php?id=ID               → sessão + exercícios do treino, com a
-                                          última carga e o registro desta sessão
-   GET  sessoes.php                     → últimas sessões finalizadas
-   POST sessoes.php?acao=iniciar        { id_treino }
-   POST sessoes.php?acao=finalizar      { id_sessao }
-   GET  sessoes.php?acao=detalhe&id=ID  → treino já feito, como foi registrado
-   DELETE sessoes.php?id=ID             → remove um treino finalizado
-   DELETE sessoes.php?acao=historico    → apaga todo o histórico de treinos
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -39,12 +27,7 @@ switch (metodo() . ':' . acao()) {
             }
             unset($item);
 
-            /* Camadas 2 e 3 (RF 10): base e volume da semana de cada grupo
-               muscular do treino, sem esta sessão — a tela soma os registros
-               desta sessão e calcula os avisos em tempo real. */
             $semana = inicioDaSemana();
-            /* Último registro do grupo nesta semana fora desta sessão: a tela
-               explica que o volume somado vem também desse outro treino. */
             $stOutro = $pdo->prepare(
                 'SELECT MAX(rc.data_registro)
                    FROM registro_carga rc JOIN exercicio e ON e.id_exercicio = rc.id_exercicio
@@ -96,8 +79,6 @@ switch (metodo() . ':' . acao()) {
         $st->execute([$idUsuario]);
         responder($st->fetchAll());
 
-    /* Detalhe de um treino já feito (tela Evolução): exercícios como foram
-       registrados naquela sessão — e não como está o treino hoje. */
     case 'GET:detalhe':
         $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
         $sessao = $id ? buscarSessaoDoUsuario($idUsuario, $id) : null;
@@ -119,7 +100,6 @@ switch (metodo() . ':' . acao()) {
         $st->execute([$sessao['id_treino'], $id]);
         $exercicios = $st->fetchAll();
 
-        /* Desconfortos ligados aos registros desta sessão */
         $st = $pdo->prepare(
             'SELECT rl.id_registro_carga, rl.id_exercicio, rl.local_lesao, rl.tipo_desconforto, rl.intensidade_dor
                FROM registro_lesao rl
@@ -139,9 +119,6 @@ switch (metodo() . ':' . acao()) {
         $sessao['exercicios'] = $exercicios;
         responder($sessao);
 
-    /* Remove um treino já feito (tela Evolução). Os registros de carga e o
-       gasto calórico saem junto (ON DELETE CASCADE); os desconfortos ficam,
-       só perdem o vínculo com o registro. O histórico da semana é refeito. */
     case 'DELETE:':
         $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
         $sessao = $id ? buscarSessaoDoUsuario($idUsuario, $id) : null;
@@ -159,8 +136,6 @@ switch (metodo() . ':' . acao()) {
         }
         responder(null, 'Treino removido do histórico.');
 
-    /* Limpa todo o histórico: treinos finalizados, cargas registradas, gasto
-       calórico e o resumo semanal. Treino em andamento e desconfortos ficam. */
     case 'DELETE:historico':
         $pdo->beginTransaction();
         try {
@@ -189,8 +164,6 @@ switch (metodo() . ':' . acao()) {
         if (!$treino) falhar('Treino não encontrado.', 404);
         if (!$treino['itens']) falhar('Adicione exercícios ao treino antes de iniciar.', 422);
 
-        /* Sessão em andamento: se for deste treino, retoma; se for de outro,
-           fecha a anterior antes de abrir a nova. */
         $st = $pdo->prepare("SELECT * FROM sessao_treino WHERE id_usuario = ? AND status = 'Em andamento'");
         $st->execute([$idUsuario]);
         foreach ($st->fetchAll() as $aberta) {

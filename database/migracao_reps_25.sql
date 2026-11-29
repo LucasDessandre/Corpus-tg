@@ -1,10 +1,3 @@
--- =============================================================================
--- Migração: limite de 25 repetições por série (meta do treino e reps feitas).
--- Para bancos criados antes da mudança; o schema.sql já vem com o novo limite.
--- Antes de rodar, confira se não há valores acima de 25:
---   SELECT COUNT(*) FROM registro_carga WHERE repeticoes_feitas > 25;
---   SELECT COUNT(*) FROM item_treino    WHERE numero_repeticoes > 25;
--- =============================================================================
 USE corpus;
 
 ALTER TABLE item_treino

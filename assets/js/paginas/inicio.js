@@ -1,7 +1,3 @@
-/* =============================================================================
-   Página Inicial — nível do usuário, treino do dia e resumo da semana.
-   ============================================================================= */
-
 (async () => {
   'use strict';
 
@@ -104,7 +100,6 @@
       </div>`;
   }
 
-  /* Sem rotina: atalho direto para a biblioteca */
   function cardSemTreino(treino) {
     return `
       <div class="vazio">

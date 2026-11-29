@@ -1,12 +1,4 @@
 <?php
-/* =============================================================================
-   Autenticação (RF 1 e RF 2)
-
-   POST auth.php?acao=cadastro   { nome_usuario, email, senha, nivel_experiencia }
-   POST auth.php?acao=login      { email, senha }
-   POST auth.php?acao=logout
-   GET  auth.php?acao=sessao     → usuário logado ou 401
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -31,7 +23,7 @@ switch (acao()) {
 
         $st = db()->prepare('SELECT 1 FROM usuario WHERE email = ?');
         $st->execute([$email]);
-        if ($st->fetchColumn()) falhar('E-mail já cadastrado no sistema.', 409);   // Msg1
+        if ($st->fetchColumn()) falhar('E-mail já cadastrado no sistema.', 409);
 
         try {
             db()->prepare(
@@ -39,12 +31,11 @@ switch (acao()) {
                  VALUES (?, ?, ?, ?, ?)'
             )->execute([$nome, $email, password_hash($senha, PASSWORD_DEFAULT), $nivel, agora()]);
         } catch (PDOException $e) {
-            /* Dois cadastros simultâneos com o mesmo e-mail: a UNIQUE barra o segundo. */
             if ($e->getCode() === '23000') falhar('E-mail já cadastrado no sistema.', 409);
             throw $e;
         }
 
-        responder(null, 'Usuário cadastrado com sucesso', 201);                  // Msg1
+        responder(null, 'Usuário cadastrado com sucesso', 201);
 
     case 'login':
         exigirMetodo('POST');
@@ -59,7 +50,7 @@ switch (acao()) {
         $u = $st->fetch();
 
         if (!$u || !password_verify($senha, $u['senha'])) {
-            falhar('E-mail ou senha incorretos.', 401);                           // Msg2
+            falhar('E-mail ou senha incorretos.', 401);
         }
 
         if (password_needs_rehash($u['senha'], PASSWORD_DEFAULT)) {
@@ -67,10 +58,10 @@ switch (acao()) {
                 ->execute([password_hash($senha, PASSWORD_DEFAULT), $u['id_usuario']]);
         }
 
-        session_regenerate_id(true);   // evita fixação de sessão
+        session_regenerate_id(true);
         $_SESSION['id_usuario'] = (int) $u['id_usuario'];
 
-        responder(null, 'Login efetuado com sucesso');                             // Msg2
+        responder(null, 'Login efetuado com sucesso');
 
     case 'logout':
         exigirMetodo('POST');
@@ -93,7 +84,6 @@ switch (acao()) {
             $_SESSION = [];
             falhar('Sessão expirada. Faça login novamente.', 401);
         }
-        /* Treino em andamento: todas as telas mostram uma faixa para voltar a ele */
         $st = db()->prepare(
             "SELECT id_sessao, nome_treino, data_inicio
                FROM sessao_treino WHERE id_usuario = ? AND status = 'Em andamento'

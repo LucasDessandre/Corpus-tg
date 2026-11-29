@@ -1,11 +1,4 @@
 <?php
-/* =============================================================================
-   Perfil do usuário
-
-   GET  perfil.php            → dados do usuário logado
-   PUT  perfil.php            { nome_usuario, nivel_experiencia, peso_kg, altura_cm }
-   PUT  perfil.php?acao=peso  { peso_kg }   (atalho usado na tela Meu Treino)
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 

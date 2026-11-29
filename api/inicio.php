@@ -1,10 +1,4 @@
 <?php
-/* =============================================================================
-   Painel da tela Inicial
-
-   GET inicio.php?id_treino=ID   (opcional: qual treino mostrar em "Treino de hoje";
-                                  sem ele, usa o treino mais recente)
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -12,18 +6,14 @@ exigirMetodo('GET');
 $idUsuario = exigirLogin();
 $pdo = db();
 
-/* Usuário */
 $st = $pdo->prepare('SELECT nome_usuario, nivel_experiencia FROM usuario WHERE id_usuario = ?');
 $st->execute([$idUsuario]);
 $usuario = $st->fetch();
 
-/* Treinos disponíveis */
 $st = $pdo->prepare('SELECT id_treino, nome FROM treino WHERE id_usuario = ? ORDER BY data_criacao DESC, id_treino DESC');
 $st->execute([$idUsuario]);
 $treinos = $st->fetchAll();
 
-/* Treino de hoje: o escolhido pelo usuário ou, sem escolha, o treino feito
-   há mais tempo (rodízio natural A → B → C). Treino nunca feito vem primeiro. */
 $idTreino = filter_var($_GET['id_treino'] ?? null, FILTER_VALIDATE_INT) ?: null;
 if (!$idTreino || !in_array($idTreino, array_map('intval', array_column($treinos, 'id_treino')), true)) {
     $st = $pdo->prepare(
@@ -41,7 +31,6 @@ if (!$idTreino || !in_array($idTreino, array_map('intval', array_column($treinos
 $treinoHoje = $idTreino ? buscarTreino($idUsuario, $idTreino) : null;
 
 if ($treinoHoje) {
-    /* Exercícios do treino que já tiveram carga registrada hoje */
     $st = $pdo->prepare(
         'SELECT DISTINCT rc.id_exercicio
            FROM registro_carga rc
@@ -56,7 +45,6 @@ if ($treinoHoje) {
     unset($item);
 }
 
-/* Sessão em andamento */
 $st = $pdo->prepare(
     "SELECT id_sessao, id_treino, nome_treino, data_inicio
        FROM sessao_treino WHERE id_usuario = ? AND status = 'Em andamento'
@@ -65,7 +53,6 @@ $st = $pdo->prepare(
 $st->execute([$idUsuario]);
 $sessaoAtiva = $st->fetch() ?: null;
 
-/* Resumo da semana (esta x anterior): treinos finalizados e séries registradas */
 $estaSemana = inicioDaSemana();
 $semanaPassada = (new DateTimeImmutable($estaSemana))->modify('-7 days')->format('Y-m-d');
 $proxima = (new DateTimeImmutable($estaSemana))->modify('+7 days')->format('Y-m-d');
@@ -80,8 +67,6 @@ $atual = $st->fetch();
 $st->execute([$idUsuario, $semanaPassada, $estaSemana]);
 $anterior = $st->fetch();
 
-/* Dias seguidos: conta para trás a partir de hoje (ou de ontem, se ainda
-   não treinou hoje) enquanto houver treino finalizado em cada dia. */
 $st = $pdo->prepare(
     "SELECT DISTINCT DATE(data_inicio) AS dia
        FROM sessao_treino WHERE id_usuario = ? AND status = 'Finalizado'

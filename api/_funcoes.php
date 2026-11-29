@@ -1,27 +1,12 @@
 <?php
-/* =============================================================================
-   Regras de negócio compartilhadas entre os endpoints.
-   ============================================================================= */
 
 declare(strict_types=1);
 
 const NIVEIS = ['Iniciante', 'Intermediário', 'Avançado'];
 
-/* RF 10 — limite seguro, em três camadas:
-   1. Salto de carga: carga acima de 30% da última sessão do exercício → janela.
-   2. Progressão semanal: volume total (VTT = carga × repetições × séries) do
-      grupo muscular na semana acima de 12% da base → aviso discreto; ao
-      cruzar 25% → janela (uma vez por grupo por semana).
-      Base = maior VTT do grupo entre as duas semanas anteriores, para que
-      a volta de uma semana de descarga não conte como aumento.
-   3. Faixa semanal por nível: séries do grupo muscular na semana acima do
-      teto recomendado para o nível de experiência → aviso discreto.
-      Faixas: Baz-Valle et al. (2022); Teixeira et al. (2018).
-   Conferência das repetições: reps feitas acima do dobro da meta do treino →
-   janela. Não depende de histórico, então vale desde a primeira semana. */
 const LIMITE_AUMENTO_CARGA = 0.30;
-const LIMITE_REPS          = 25;   // máximo de repetições por série (meta e reps feitas)
-const FATOR_REPS_META      = 2;    // reps feitas > 2 × meta → confirmação
+const LIMITE_REPS          = 25;
+const FATOR_REPS_META      = 2;
 const LIMITE_VOLUME_AVISO  = 0.12;
 const LIMITE_VOLUME_JANELA = 0.25;
 const SEMANAS_BASE_VOLUME  = 2;
@@ -31,17 +16,8 @@ const FAIXAS_SERIES_SEMANAIS = [
     'Avançado'      => [12, 20],
 ];
 
-/* Peso usado no cálculo calórico quando o usuário ainda não informou o seu. */
 const PESO_PADRAO_KG = 70.0;
 
-/* -----------------------------------------------------------------------------
-   RF 7: estimativa de gasto calórico
-   Mesma fórmula do assets/js/corpus.js (Corpus.calorias), para que o valor
-   salvo no banco bata com o que o usuário viu na tela.
-
-       tempo (min) = séries × (repetições × 3 s + descanso) / 60
-       kcal        = MET × peso (kg) × tempo (h)
-   -------------------------------------------------------------------------- */
 const SEGUNDOS_POR_REPETICAO = 3;
 
 function estimarCalorias(float $met, ?float $pesoKg, int $series, int $repeticoes, int $descansoSeg = 90): array
@@ -59,7 +35,6 @@ function intensidadePorMet(float $met): string
     return 'Vigorosa';
 }
 
-/* Segunda-feira da semana de uma data (semanas começam na segunda). */
 function inicioDaSemana(string $data = 'now'): string
 {
     return (new DateTimeImmutable($data))->modify('monday this week')->format('Y-m-d');
@@ -70,9 +45,6 @@ function agora(): string
     return date('Y-m-d H:i:s');
 }
 
-/* -----------------------------------------------------------------------------
-   Exercício: converte os campos de texto (um item por linha) em listas.
-   -------------------------------------------------------------------------- */
 function linhas(?string $texto): array
 {
     if ($texto === null) return [];
@@ -107,9 +79,6 @@ function formatarExercicio(array $e): array
     ];
 }
 
-/* -----------------------------------------------------------------------------
-   Treinos
-   -------------------------------------------------------------------------- */
 function buscarTreino(int $idUsuario, int $idTreino): ?array
 {
     $st = db()->prepare('SELECT id_treino, nome, data_criacao FROM treino WHERE id_treino = ? AND id_usuario = ?');
@@ -136,12 +105,6 @@ function buscarTreino(int $idUsuario, int $idTreino): ?array
     return $treino;
 }
 
-/* -----------------------------------------------------------------------------
-   Cargas
-   -------------------------------------------------------------------------- */
-
-/* Último registro de carga do usuário naquele exercício, ignorando a sessão
-   atual (senão a comparação seria com o próprio valor recém-digitado). */
 function ultimaCarga(int $idUsuario, int $idExercicio, ?int $excetoSessao = null): ?array
 {
     $st = db()->prepare(
@@ -159,7 +122,6 @@ function ultimaCarga(int $idUsuario, int $idExercicio, ?int $excetoSessao = null
     return $r;
 }
 
-/* RF 10: devolve o aumento percentual quando passa do limite, ou null. */
 function aumentoAbrupto(?float $cargaAnterior, float $novaCarga): ?float
 {
     if ($cargaAnterior === null || $cargaAnterior <= 0) return null;
@@ -167,12 +129,6 @@ function aumentoAbrupto(?float $cargaAnterior, float $novaCarga): ?float
     return $aumento > LIMITE_AUMENTO_CARGA ? round($aumento * 100, 1) : null;
 }
 
-/* -----------------------------------------------------------------------------
-   Volume semanal por grupo muscular (camadas 2 e 3)
-   -------------------------------------------------------------------------- */
-
-/* VTT e séries do grupo numa semana, opcionalmente ignorando uma sessão
-   (a sessão em andamento é somada à parte, pela tela ou pela análise). */
 function volumeSemanaGrupo(int $idUsuario, int $idGrupo, string $semanaInicio, ?int $excetoSessao = null): array
 {
     $fim = (new DateTimeImmutable($semanaInicio))->modify('+7 days')->format('Y-m-d');
@@ -190,9 +146,6 @@ function volumeSemanaGrupo(int $idUsuario, int $idGrupo, string $semanaInicio, ?
     return ['vtt' => (float) $r['vtt'], 'series' => (int) $r['series']];
 }
 
-/* Séries registradas na semana, por grupo muscular — todos os grupos, com
-   zero nos não treinados. Mesmo critério da camada 3; é a métrica de volume
-   mostrada nas telas Início e Evolução (RF 11). */
 function seriesSemanaPorGrupo(int $idUsuario, string $semanaInicio): array
 {
     $fim = (new DateTimeImmutable($semanaInicio))->modify('+7 days')->format('Y-m-d');
@@ -218,7 +171,6 @@ function seriesSemana(int $idUsuario, string $semanaInicio): int
     return array_sum(array_column(seriesSemanaPorGrupo($idUsuario, $semanaInicio), 'series'));
 }
 
-/* Base da camada 2: maior VTT do grupo entre as semanas anteriores. */
 function baseVolumeGrupo(int $idUsuario, int $idGrupo, string $semanaInicio): float
 {
     $base = 0.0;
@@ -229,7 +181,6 @@ function baseVolumeGrupo(int $idUsuario, int $idGrupo, string $semanaInicio): fl
     return $base;
 }
 
-/* Reps feitas muito acima da meta: erro de digitação ou salto de esforço. */
 function repsAcimaDaMeta(int $reps, int $meta): bool
 {
     return $meta > 0 && $reps > $meta * FATOR_REPS_META;
@@ -240,14 +191,11 @@ function faixaSeries(string $nivel): array
     return FAIXAS_SERIES_SEMANAIS[$nivel] ?? FAIXAS_SERIES_SEMANAIS['Iniciante'];
 }
 
-/* Classifica o aumento de volume em 'ok', 'aviso' ou 'janela'. A janela só
-   aparece no registro que faz a semana atingir o limite (antes < 25% ≤ depois). */
 function nivelVolume(float $base, float $antes, float $depois): array
 {
     if ($base <= 0) {
         return ['nivel' => 'ok', 'aumento_percentual' => null];
     }
-    /* arredonda a 0,1% para 25% exatos não escaparem por erro de ponto flutuante */
     $pAntes = round($antes / $base - 1, 3);
     $pDepois = round($depois / $base - 1, 3);
     $nivel = 'ok';
@@ -256,7 +204,6 @@ function nivelVolume(float $base, float $antes, float $depois): array
     return ['nivel' => $nivel, 'aumento_percentual' => round($pDepois * 100, 1)];
 }
 
-/* Analisa as camadas 2 e 3 para um registro de carga que está sendo salvo. */
 function analisarVolume(int $idUsuario, array $sessao, int $idExercicio, float $carga, int $reps, int $series): array
 {
     $pdo = db();
@@ -270,7 +217,6 @@ function analisarVolume(int $idUsuario, array $sessao, int $idExercicio, float $
     $semana = inicioDaSemana();
     $idSessao = (int) $sessao['id_sessao'];
 
-    // semana atual = outras sessões + registros desta sessão (sem o exercício atual)
     $outras = volumeSemanaGrupo($idUsuario, $idGrupo, $semana, $idSessao);
     $st = $pdo->prepare(
         'SELECT rc.id_exercicio, rc.carga_utilizada * rc.repeticoes_feitas * rc.series_feitas AS vtt, rc.series_feitas
@@ -312,9 +258,6 @@ function analisarVolume(int $idUsuario, array $sessao, int $idExercicio, float $
     ] + nivelVolume($base, $antes, $depois);
 }
 
-/* -----------------------------------------------------------------------------
-   Sessões
-   -------------------------------------------------------------------------- */
 function buscarSessaoDoUsuario(int $idUsuario, int $idSessao): ?array
 {
     $st = db()->prepare('SELECT * FROM sessao_treino WHERE id_sessao = ? AND id_usuario = ?');
@@ -322,8 +265,6 @@ function buscarSessaoDoUsuario(int $idUsuario, int $idSessao): ?array
     return $st->fetch() ?: null;
 }
 
-/* Recalcula a linha da semana em historico_evolucao a partir das sessões
-   finalizadas. Chamada dentro da transação de finalizarSessao(). */
 function atualizarHistoricoSemana(int $idUsuario, string $semanaInicio): void
 {
     $fim = (new DateTimeImmutable($semanaInicio))->modify('+7 days')->format('Y-m-d');
@@ -348,10 +289,6 @@ function atualizarHistoricoSemana(int $idUsuario, string $semanaInicio): void
     )->execute([agora(), $semanaInicio, (float) $s['volume'], (int) $s['treinos'], $idUsuario]);
 }
 
-/* Fecha a sessão: calcula volume, duração e calorias, grava o gasto
-   calórico de cada exercício e atualiza o histórico semanal. Tudo numa
-   transação (RNF 03: atomicidade). Sessão sem nenhuma carga registrada é
-   descartada, já que não houve treino de fato. */
 function finalizarSessao(int $idUsuario, array $sessao): array
 {
     $pdo = db();

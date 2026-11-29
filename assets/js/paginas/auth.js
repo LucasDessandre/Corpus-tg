@@ -1,7 +1,3 @@
-/* =============================================================================
-   Login (RF 2) e Cadastro (RF 1) — o mesmo script atende as duas telas.
-   ============================================================================= */
-
 (() => {
   'use strict';
 
@@ -11,7 +7,6 @@
   const botao = document.getElementById('entrar');
   const ehCadastro = !!form.elements.nome_usuario;
 
-  /* Ícones dentro dos campos */
   document.querySelectorAll('.entrada[data-icone]').forEach((el) => {
     el.insertAdjacentHTML('afterbegin', icone[el.dataset.icone]);
   });
@@ -19,14 +14,11 @@
     li.innerHTML = `${icone.check}<span>${li.innerHTML}</span>`;
   });
 
-  /* Quem já está logado não precisa ver o login. Sem servidor (página
-     aberta como arquivo ou Apache parado), já avisa antes do usuário digitar. */
   api.get('auth.php?acao=sessao').then((r) => {
     if (r.ok) location.replace('index.html');
     else if (r.status === 0) mostrarErro(r.erro);
   });
 
-  /* Vindo do cadastro: avisa e preenche o e-mail */
   if (!ehCadastro) {
     const email = sessionStorage.getItem('corpus_email_cadastrado');
     if (email) {
@@ -71,7 +63,6 @@
     if (!r.ok) { mostrarErro(r.erro); return; }
 
     if (ehCadastro) {
-      /* RF 1, pós-condição: vai para o login para a primeira autenticação */
       sessionStorage.setItem('corpus_email_cadastrado', dados.email.trim());
       location.href = 'login.html';
     } else {

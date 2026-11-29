@@ -1,8 +1,3 @@
-/* =============================================================================
-   Meu Treino — montagem de treino personalizado (RF 8) com estimativa de
-   duração e gasto calórico em tempo real (RF 7).
-   ============================================================================= */
-
 (async () => {
   'use strict';
 
@@ -17,14 +12,11 @@
 
   const estado = {
     treinos: [],
-    atual: null,       // cópia editável do treino selecionado
+    atual: null,
     peso: usuario.peso_kg ? Number(usuario.peso_kg) : '',
     alterado: false,
   };
 
-  /* ---------------------------------------------------------------------------
-     Dados
-     ------------------------------------------------------------------------ */
   async function carregar(selecionar) {
     const r = await api.get('treinos.php');
     if (!r.ok) { raiz.innerHTML = `<div class="vazio"><b>Ops!</b>${esc(r.erro)}</div>`; return; }
@@ -51,9 +43,6 @@
     estado.alterado = true;
   }
 
-  /* ---------------------------------------------------------------------------
-     Cálculos (RF 7)
-     ------------------------------------------------------------------------ */
   function estimar(item) {
     return Corpus.calorias({
       met: item.met, peso: estado.peso,
@@ -68,9 +57,6 @@
     }, { min: 0, kcal: 0 });
   }
 
-  /* ---------------------------------------------------------------------------
-     Render
-     ------------------------------------------------------------------------ */
   function render() {
     const t = estado.atual;
     raiz.innerHTML = `
@@ -187,8 +173,6 @@
     atualizarSeriesSemana();
   }
 
-  /* RF 10, camada 3: séries semanais planejadas por grupo x faixa do nível.
-     Usa a versão em edição do treino atual e a versão salva dos demais. */
   function atualizarSeriesSemana() {
     const [min, max] = Corpus.faixaSeries(usuario.nivel_experiencia);
     const treinos = estado.treinos.filter((t) => t.id_treino !== estado.atual.id_treino).concat([estado.atual]);
@@ -208,9 +192,6 @@
     atualizarTotais();
   }
 
-  /* ---------------------------------------------------------------------------
-     Salvar e iniciar
-     ------------------------------------------------------------------------ */
   async function salvar({ silencioso = false } = {}) {
     const t = estado.atual;
     const r = await api.post('treinos.php', {
@@ -223,9 +204,9 @@
         tempo_descanso_seg: i.tempo_descanso_seg ?? 90,
       })),
     });
-    if (!r.ok) { toast(r.erro || 'Erro ao salvar o planejamento no banco de dados.', 'erro'); return null; }  // Msg8
+    if (!r.ok) { toast(r.erro || 'Erro ao salvar o planejamento no banco de dados.', 'erro'); return null; }
 
-    if (!silencioso) toast(r.mensagem);                                                                    // Msg8
+    if (!silencioso) toast(r.mensagem);
     const salvo = r.dados;
     const idx = estado.treinos.findIndex((x) => x.id_treino === salvo.id_treino);
     if (idx >= 0) estado.treinos[idx] = salvo; else estado.treinos.push(salvo);
@@ -241,7 +222,6 @@
     location.href = `acompanhamento.html?sessao=${r.dados.id_sessao}`;
   }
 
-  /* Guarda o peso no perfil, sem travar a digitação */
   let pesoTimer = null;
   function salvarPeso() {
     clearTimeout(pesoTimer);
@@ -251,9 +231,6 @@
     }, 800);
   }
 
-  /* ---------------------------------------------------------------------------
-     Eventos (delegados na raiz, que é redesenhada)
-     ------------------------------------------------------------------------ */
   raiz.addEventListener('input', (e) => {
     if (e.target.id === 'nome') { estado.atual.nome = e.target.value; marcarAlterado(); return; }
     if (e.target.id === 'peso') { estado.peso = e.target.value; atualizarTotais(); salvarPeso(); return; }
@@ -270,8 +247,6 @@
     }
   });
 
-  /* Troca de treino pelo seletor; se o usuário desistir de descartar as
-     alterações, o seletor volta para o treino aberto */
   raiz.addEventListener('change', async (e) => {
     if (e.target.id !== 'treinoSel') return;
     const sel = e.target;
@@ -285,7 +260,6 @@
     });
   }
 
-  /* Valor fora do limite volta ao último válido ao sair do campo */
   raiz.addEventListener('focusout', (e) => {
     const st = e.target.closest?.('.stepper');
     if (st && e.target.tagName === 'INPUT') {
@@ -338,7 +312,6 @@
     if (alvo.id === 'iniciar') { alvo.disabled = true; await iniciar(); alvo.disabled = false; return; }
 
     if (alvo.id === 'adicionar') {
-      /* Salva antes de sair, para não perder o que foi montado */
       if (estado.alterado || !estado.atual.id_treino) {
         if (!(await salvar({ silencioso: true }))) return;
       }

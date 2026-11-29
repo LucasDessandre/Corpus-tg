@@ -1,11 +1,4 @@
 <?php
-/* =============================================================================
-   Registro de desconfortos associados à carga (RF 9)
-
-   POST lesoes.php   { local_lesao, tipo_desconforto, intensidade_dor (1-10),
-                       observacoes?, id_exercicio?, carga_relacionada?, id_registro_carga? }
-   GET  lesoes.php   → histórico de desconfortos do usuário
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -36,7 +29,6 @@ switch (metodo()) {
         $carga       = decimal($d, 'carga_relacionada', 0, 1000, false);
         $idRegistro  = inteiro($d, 'id_registro_carga', 1, PHP_INT_MAX, false);
 
-        /* O registro de carga vinculado precisa ser do próprio usuário. */
         if ($idRegistro) {
             $st = $pdo->prepare('SELECT carga_utilizada FROM registro_carga WHERE id_registro_carga = ? AND id_usuario = ?');
             $st->execute([$idRegistro, $idUsuario]);
@@ -54,10 +46,10 @@ switch (metodo()) {
             )->execute([$local, $tipo, $intensidade, $obs, $carga, agora(), $idUsuario, $idEx, $idRegistro]);
         } catch (PDOException $e) {
             error_log('[Corpus] ' . $e);
-            falhar('Erro ao processar o relato de sintoma.', 500);                          // Msg9
+            falhar('Erro ao processar o relato de sintoma.', 500);
         }
 
-        responder(['id_registro_lesao' => (int) $pdo->lastInsertId()], 'Feedback de dor registrado com sucesso', 201); // Msg9
+        responder(['id_registro_lesao' => (int) $pdo->lastInsertId()], 'Feedback de dor registrado com sucesso', 201);
 
     default:
         exigirMetodo('GET', 'POST');

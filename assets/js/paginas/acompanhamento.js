@@ -1,16 +1,3 @@
-/* =============================================================================
-   Acompanhamento do treino em andamento
-     RF 10  limite seguro em três camadas, calculado em tempo real:
-            1. carga > 30% da última sessão do exercício        → janela
-            2. volume semanal (VTT) do grupo muscular > 12% da base → aviso;
-               ao atingir 25%                                    → janela
-            3. séries semanais do grupo acima da faixa do nível   → aviso
-            + reps feitas acima do dobro da meta do treino        → janela
-              (não depende de histórico; máximo de 25 reps por série)
-            Os limites vêm da API (api/_funcoes.php), que repete a validação.
-     RF 9   botão "Senti dor" → registro do desconforto vinculado à carga
-   ============================================================================= */
-
 (async () => {
   'use strict';
 
@@ -29,9 +16,6 @@
 
   let sessao = null;
 
-  /* ---------------------------------------------------------------------------
-     Carregamento
-     ------------------------------------------------------------------------ */
   function semSessao(titulo, texto, link, rotulo) {
     document.querySelector('.cabecalho-acoes').hidden = true;
     raiz.innerHTML = `<div class="vazio"><b>${titulo}</b>${texto}<br><a class="btn btn-primario" href="${link}">${rotulo}</a></div>`;
@@ -106,9 +90,6 @@
   const rotuloSalvar = (salvo) => `${icone.check} ${salvo ? 'Salvo' : 'Salvar'}`;
   const itemDoCard = (card) => sessao.itens.find((i) => i.id_exercicio === Number(card.dataset.id));
 
-  /* ---------------------------------------------------------------------------
-     Cronômetro
-     ------------------------------------------------------------------------ */
   function iniciarCronometro(segundosIniciais) {
     const el = cronometro.querySelector('span');
     const inicio = Date.now() - segundosIniciais * 1000;
@@ -123,10 +104,6 @@
     setInterval(tique, 1000);
   }
 
-  /* ---------------------------------------------------------------------------
-     RF 10 — limite seguro, calculado em tempo real
-     Mesmas regras de api/_funcoes.php (analisarVolume / nivelVolume).
-     ------------------------------------------------------------------------ */
   const grupoDe = (item) => sessao.volume_grupos.find((g) => g.id_grupo_muscular === item.id_grupo_muscular);
   const vttRegistro = (item) => item.registro
     ? item.registro.carga_utilizada * item.registro.repeticoes_feitas * (item.registro.series_feitas ?? item.numero_series)
@@ -134,7 +111,6 @@
   const qtdSeries = (n) => `${n} série${n === 1 ? '' : 's'}`;
   const seriesRegistro = (item) => (item.registro ? (item.registro.series_feitas ?? item.numero_series) : 0);
 
-  /* Camada 1: percentual de aumento da carga sobre a última sessão (ou null) */
   function aumentoCarga(item, carga) {
     const ultima = item.ultima_carga?.carga_utilizada;
     if (!ultima || ultima <= 0 || !(carga > 0)) return null;
@@ -142,8 +118,6 @@
     return a > sessao.limites.carga ? a : null;
   }
 
-  /* Camadas 2 e 3: volume e séries da semana do grupo, com o valor digitado.
-     preenchido = há carga digitada (0 vale, para exercícios com o peso do corpo). */
   function analisarVolume(item, carga, reps, preenchido = true) {
     const g = grupoDe(item);
     const L = sessao.limites;
@@ -158,7 +132,6 @@
 
     let nivel = 'ok', pct = null;
     if (g.volume_base > 0) {
-      /* arredonda a 0,1% para 25% exatos não escaparem por erro de ponto flutuante */
       const pAntes = Math.round((antes / g.volume_base - 1) * 1000) / 10;
       pct = Math.round((depois / g.volume_base - 1) * 1000) / 10;
       if (pct >= L.volume_janela && pAntes < L.volume_janela) nivel = 'janela';
@@ -170,9 +143,6 @@
     };
   }
 
-  /* Por que o volume passou do limite, em linguagem simples. A conta é da
-     semana inteira: um treino anterior do mesmo grupo também entra, por isso
-     reduzir a carga deste exercício nem sempre basta. */
   function explicarVolume(item, carga, v) {
     const g = grupoDe(item);
     const partes = [];
@@ -188,8 +158,6 @@
     return partes.join(' ');
   }
 
-  /* Reps feitas acima do dobro da meta: erro de digitação ou salto de esforço.
-     Vale desde a primeira semana, sem depender de histórico. */
   const repsAcimaDaMeta = (item, reps) =>
     item.numero_repeticoes > 0 && reps > item.numero_repeticoes * sessao.limites.reps_fator;
 
@@ -201,7 +169,6 @@
     };
   }
 
-  /* Linha informativa e avisos discretos de um cartão */
   function atualizarCard(card) {
     const item = itemDoCard(card);
     const campo = card.querySelector('[data-carga]').value;
@@ -211,8 +178,6 @@
     const v = a.volume;
     const L = sessao.limites;
 
-    /* Status do volume em linguagem simples: a tonelagem e a base ficam só
-       no cálculo; o percentual aparece apenas quando o volume sobe rápido. */
     const [classe, status] = v.pct === null ? ['', 'sem semanas anteriores para comparar o volume']
       : v.pct > L.volume_aviso ? ['subindo', `volume ${num(v.pct)}% acima das últimas semanas`]
       : v.pct >= 0 ? ['ritmo', 'volume no ritmo das últimas semanas']
@@ -230,8 +195,6 @@
     } else if (a.reps) {
       avisos.push(`${reps} repetições, mais que o dobro da meta (${item.numero_repeticoes}). Ao salvar, o Corpus vai pedir confirmação.`);
     }
-    /* Entre 12% e 25% basta o status laranja na linha; o aviso aparece a
-       partir de 25%. A confirmação é pedida uma vez por grupo na semana. */
     if (v.pct !== null && v.pct >= L.volume_janela) {
       avisos.push(v.nivel === 'janela'
         ? `${explicarVolume(item, carga, v)} Ao salvar, o Corpus vai pedir confirmação.`
@@ -245,7 +208,6 @@
     lista.innerHTML = avisos.map((t) => `<li>${icone.alerta}<span>${t}</span></li>`).join('');
   }
 
-  /* Salvar um exercício muda o volume dos outros do mesmo grupo */
   function atualizarCards() {
     raiz.querySelectorAll('.registro').forEach(atualizarCard);
   }
@@ -258,7 +220,6 @@
     atualizarCard(card);
   });
 
-  /* Janela de confirmação (cenário alternativo A) com os motivos */
   function alertaSobrecarga(motivos, soReps = false) {
     return new Promise((resolve) => {
       let escolha = 'reduzir';
@@ -291,7 +252,6 @@
     const L = sessao.limites;
     if (reps > L.reps_max) { toast(`O máximo é ${L.reps_max} repetições por série.`, 'erro'); return; }
 
-    /* Cenário alternativo A: aumento acima do limite → confirmação antes de salvar */
     if (!confirmar) {
       const a = analisar(item, carga, reps);
       const motivos = motivosJanela(item, carga, a.carga, a.volume, a.reps ? reps : null);
@@ -310,8 +270,6 @@
     botao.disabled = false;
 
     if (!r.ok) {
-      /* A API repete a validação: se o alerta passou batido aqui (por exemplo,
-         outro treino salvo em paralelo), ela devolve 409 com os números dela. */
       if (r.alerta_sobrecarga) {
         const motivos = motivosJanela(item, carga, r.aumento_percentual, r.volume && { ...r.volume, pct: r.volume.aumento_percentual },
           r.reps_acima_meta ? reps : null);
@@ -326,10 +284,9 @@
     card.classList.add('salvo');
     botao.innerHTML = rotuloSalvar(true);
     atualizarCards();
-    toast(r.mensagem);   // Msg10
+    toast(r.mensagem);
   }
 
-  /* repsAcima = reps digitadas quando passam do dobro da meta (ou null) */
   function motivosJanela(item, carga, pctCarga, volume, repsAcima = null) {
     const L = sessao.limites;
     const motivos = [];
@@ -345,7 +302,6 @@
     return motivos;
   }
 
-  /* Mostra a janela; "Vou reduzir" sugere valores e devolve false */
   async function confirmarSobrecarga(card, item, motivos, porCarga, porReps = false) {
     const escolha = await alertaSobrecarga(motivos, porReps && !porCarga && motivos.length === 1);
     if (escolha !== 'reduzir') return true;
@@ -353,7 +309,7 @@
     const inputReps = card.querySelector('[data-reps]');
     const sugestoes = [];
     if (porCarga && item.ultima_carga) {
-      const sugerida = Math.round(item.ultima_carga.carga_utilizada * 1.1 * 2) / 2;   // +10%, múltiplo de 0,5
+      const sugerida = Math.round(item.ultima_carga.carga_utilizada * 1.1 * 2) / 2;
       inputCarga.value = sugerida;
       sugestoes.push(`${num(sugerida, 1)} kg (+10%)`);
     }
@@ -370,9 +326,6 @@
     return false;
   }
 
-  /* ---------------------------------------------------------------------------
-     RF 9 — Registrar desconforto
-     ------------------------------------------------------------------------ */
   const LOCAIS = ['Ombro', 'Cotovelo', 'Punho', 'Pescoço', 'Coluna lombar', 'Coluna torácica', 'Peitoral', 'Quadril', 'Joelho', 'Tornozelo', 'Outro'];
   const TIPOS = ['Dor aguda (pontada)', 'Dor muscular', 'Desconforto articular', 'Formigamento', 'Estalo com dor'];
 
@@ -428,9 +381,9 @@
         carga_relacionada: carga,
         id_registro_carga: item.registro?.id_registro_carga ?? null,
       });
-      if (!r.ok) { toast(r.erro || 'Erro ao processar o relato de sintoma.', 'erro'); return; }  // Msg9
+      if (!r.ok) { toast(r.erro || 'Erro ao processar o relato de sintoma.', 'erro'); return; }
       m.fechar();
-      toast(r.mensagem);                                                                         // Msg9
+      toast(r.mensagem);
       if (Number(f.intensidade.value) >= 7) {
         Corpus.confirmar({
           titulo: 'Dor intensa',
@@ -441,9 +394,6 @@
     });
   }
 
-  /* ---------------------------------------------------------------------------
-     Finalizar
-     ------------------------------------------------------------------------ */
   async function finalizar() {
     const pendentes = sessao.itens.filter((i) => !i.registro).length;
     const ok = await Corpus.confirmar({
@@ -478,9 +428,6 @@
     m.fundo.addEventListener('fechado', () => location.replace('evolucao.html'));
   }
 
-  /* ---------------------------------------------------------------------------
-     Eventos
-     ------------------------------------------------------------------------ */
   raiz.addEventListener('click', (e) => {
     if (e.target.closest('[data-finalizar]')) { finalizar(); return; }
     const card = e.target.closest('.registro');

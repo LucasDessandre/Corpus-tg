@@ -1,20 +1,4 @@
 <?php
-/* =============================================================================
-   Registro de carga e feedback (RF 10)
-
-   POST cargas.php   { id_sessao, id_exercicio, carga_utilizada, repeticoes_feitas,
-                       confirmar_sobrecarga? }
-       Se a carga passar de +30% da anterior (camada 1) ou se o registro fizer o
-       volume semanal do grupo muscular cruzar +25% da base (camada 2), ou se as
-       repetições passarem do dobro da meta do treino, e
-       confirmar_sobrecarga não vier true, responde 409 com alerta_sobrecarga:
-       a tela mostra o aviso e o usuário decide entre reduzir ou manter
-       (cenário alternativo A). A resposta de sucesso traz a análise de volume
-       (camadas 2 e 3) para os avisos discretos. Regras em _funcoes.php.
-
-   GET  cargas.php?id_exercicio=ID   → histórico de cargas do exercício (RF 11)
-   GET  cargas.php?acao=exercicios   → exercícios que o usuário já registrou
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -61,7 +45,6 @@ switch (metodo()) {
         if (!$sessao) falhar('Sessão não encontrada.', 404);
         if ($sessao['status'] !== 'Em andamento') falhar('Este treino já foi finalizado.', 409);
 
-        /* O exercício precisa fazer parte do treino da sessão. */
         $st = $pdo->prepare('SELECT numero_series, numero_repeticoes FROM item_treino WHERE id_treino = ? AND id_exercicio = ?');
         $st->execute([$sessao['id_treino'], $idExercicio]);
         $meta = $st->fetch();
@@ -69,12 +52,9 @@ switch (metodo()) {
         $series   = (int) $meta['numero_series'];
         $metaReps = (int) $meta['numero_repeticoes'];
 
-        /* Camada 1: salto de carga em relação à última sessão do exercício. */
         $anterior = ultimaCarga($idUsuario, $idExercicio, $idSessao);
         $aumento  = aumentoAbrupto($anterior['carga_utilizada'] ?? null, $carga);
-        /* Camadas 2 e 3: volume semanal do grupo muscular. */
         $volume = analisarVolume($idUsuario, $sessao, $idExercicio, $carga, $reps, $series);
-        /* Repetições muito acima da meta (vale mesmo sem semanas anteriores). */
         $repsAcima = repsAcimaDaMeta($reps, $metaReps);
 
         if (($aumento !== null || $volume['nivel'] === 'janela' || $repsAcima) && !$confirmou) {
@@ -92,11 +72,9 @@ switch (metodo()) {
             );
         }
 
-        /* Marca o registro que ficou acima do limite seguro com a confirmação do usuário. */
         $acimaDoLimite = $aumento !== null || $repsAcima
             || ($volume['aumento_percentual'] !== null && $volume['aumento_percentual'] >= LIMITE_VOLUME_JANELA * 100);
 
-        /* Um registro por exercício por sessão: salvar de novo atualiza. */
         $st = $pdo->prepare('SELECT id_registro_carga FROM registro_carga WHERE id_sessao = ? AND id_exercicio = ?');
         $st->execute([$idSessao, $idExercicio]);
         $idRegistro = $st->fetchColumn();
@@ -121,7 +99,7 @@ switch (metodo()) {
         responder(
             ['id_registro_carga' => (int) $idRegistro, 'carga_utilizada' => $carga, 'repeticoes_feitas' => $reps,
              'series_feitas' => $series, 'volume' => $volume],
-            'Registro de carga concluído'                                                    // Msg10
+            'Registro de carga concluído'
         );
 
     default:

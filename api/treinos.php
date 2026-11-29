@@ -1,16 +1,4 @@
 <?php
-/* =============================================================================
-   Montagem de treino personalizado (RF 8)
-
-   GET    treinos.php                   → treinos do usuário, com os itens
-   GET    treinos.php?id=ID             → um treino
-   POST   treinos.php                   { id_treino?, nome, itens: [{ id_exercicio,
-                                          numero_series, numero_repeticoes, tempo_descanso_seg? }] }
-                                          cria ou substitui o treino inteiro
-   POST   treinos.php?acao=adicionar    { id_treino?, id_exercicio }
-                                          botão "Adicionar ao meu treino" da biblioteca
-   DELETE treinos.php?id=ID
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -47,7 +35,6 @@ switch (metodo()) {
     case 'POST':
         $d = entrada();
 
-        /* ---- Adicionar um exercício a partir da biblioteca ---- */
         if (acao() === 'adicionar') {
             $idExercicio = inteiro($d, 'id_exercicio', 1, PHP_INT_MAX);
             if (!exercicioExiste($idExercicio)) falhar('Exercício não encontrado.', 404);
@@ -57,7 +44,6 @@ switch (metodo()) {
 
             $pdo->beginTransaction();
             try {
-                /* Sem treino informado: usa o mais recente ou cria o primeiro. */
                 if (!$idTreino) {
                     $st = $pdo->prepare('SELECT id_treino FROM treino WHERE id_usuario = ? ORDER BY data_criacao DESC, id_treino DESC LIMIT 1');
                     $st->execute([$idUsuario]);
@@ -93,7 +79,6 @@ switch (metodo()) {
             responder(buscarTreino($idUsuario, $idTreino), 'Exercício adicionado ao treino', 201);
         }
 
-        /* ---- Salvar o treino inteiro (tela Meu Treino) ---- */
         $nome  = texto($d, 'nome', 100, false) ?? 'Meu Treino';
         $itens = $d['itens'] ?? [];
         if (!is_array($itens)) falhar('Lista de exercícios inválida.', 422);
@@ -104,7 +89,7 @@ switch (metodo()) {
         foreach ($itens as $item) {
             if (!is_array($item)) falhar('Item de treino inválido.', 422);
             $idEx = inteiro($item, 'id_exercicio', 1, PHP_INT_MAX);
-            if (isset($vistos[$idEx])) continue;   // ignora exercício repetido
+            if (isset($vistos[$idEx])) continue;
             if (!exercicioExiste($idEx)) falhar('Exercício não encontrado.', 404);
             $vistos[$idEx] = true;
             $validos[] = [
@@ -141,10 +126,10 @@ switch (metodo()) {
         } catch (Throwable $e) {
             $pdo->rollBack();
             error_log('[Corpus] ' . $e);
-            falhar('Erro ao salvar o planejamento no banco de dados.', 500);                 // Msg8
+            falhar('Erro ao salvar o planejamento no banco de dados.', 500);
         }
 
-        responder(buscarTreino($idUsuario, $idTreino), 'Rotina de treino salva com sucesso'); // Msg8
+        responder(buscarTreino($idUsuario, $idTreino), 'Rotina de treino salva com sucesso');
 
     case 'DELETE':
         $id = idDaQuery();

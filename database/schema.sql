@@ -1,14 +1,3 @@
--- =============================================================================
--- CORPUS: Treine certo, evolua sempre
--- Script de criação do banco de dados (MySQL / MariaDB, engine InnoDB)
---
--- Segue o Dicionário de Dados do TG (Tabelas 16 a 24). Campos e tabelas
--- marcados com [COMPLEMENTO] não estão no documento original: foram
--- acrescentados porque as telas do protótipo dependem deles (ver README).
---
--- ATENÇÃO: este script recria o banco do zero e apaga os dados existentes.
--- =============================================================================
-
 SET NAMES utf8mb4;
 
 DROP DATABASE IF EXISTS corpus;
@@ -18,18 +7,15 @@ CREATE DATABASE corpus
 
 USE corpus;
 
--- -----------------------------------------------------------------------------
--- usuario (Tabela 16)
--- -----------------------------------------------------------------------------
 CREATE TABLE usuario (
     id_usuario          INT           NOT NULL AUTO_INCREMENT,
     nome_usuario        VARCHAR(50)   NOT NULL,
     email               VARCHAR(100)  NOT NULL,
-    senha               VARCHAR(255)  NOT NULL,              -- hash bcrypt (password_hash)
+    senha               VARCHAR(255)  NOT NULL,
     nivel_experiencia   VARCHAR(30)   NOT NULL DEFAULT 'Iniciante',
-    peso_kg             DECIMAL(5,2)  NULL,                  -- [COMPLEMENTO] tela Perfil / cálculo calórico
-    altura_cm           SMALLINT      NULL,                  -- [COMPLEMENTO] tela Perfil
-    data_cadastro       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP, -- [COMPLEMENTO]
+    peso_kg             DECIMAL(5,2)  NULL,
+    altura_cm           SMALLINT      NULL,
+    data_cadastro       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT pk_usuario PRIMARY KEY (id_usuario),
     CONSTRAINT uk_usuario_email UNIQUE (email),
@@ -38,9 +24,6 @@ CREATE TABLE usuario (
     CONSTRAINT ck_usuario_altura CHECK (altura_cm IS NULL OR altura_cm BETWEEN 80 AND 260)
 ) ENGINE = InnoDB;
 
--- -----------------------------------------------------------------------------
--- grupo_muscular (Tabela 18)
--- -----------------------------------------------------------------------------
 CREATE TABLE grupo_muscular (
     id_grupo_muscular   INT           NOT NULL AUTO_INCREMENT,
     nome                VARCHAR(50)   NOT NULL,
@@ -49,23 +32,18 @@ CREATE TABLE grupo_muscular (
     CONSTRAINT uk_grupo_muscular_nome UNIQUE (nome)
 ) ENGINE = InnoDB;
 
--- -----------------------------------------------------------------------------
--- exercicio (Tabela 17)
--- instrucoes_tecnicas, alertas_seguranca e dicas guardam um item por linha.
--- Alertas que começam com "CRÍTICO:" são destacados em vermelho na tela.
--- -----------------------------------------------------------------------------
 CREATE TABLE exercicio (
     id_exercicio          INT           NOT NULL AUTO_INCREMENT,
     nome                  VARCHAR(100)  NOT NULL,
-    url_video             VARCHAR(255)  NOT NULL,            -- arquivo local ou link do YouTube
-    url_thumb             VARCHAR(255)  NULL,                -- [COMPLEMENTO] miniatura do card
+    url_video             VARCHAR(255)  NOT NULL,
+    url_thumb             VARCHAR(255)  NULL,
     instrucoes_tecnicas   TEXT          NOT NULL,
     alertas_seguranca     TEXT          NULL,
-    dicas                 TEXT          NULL,                -- [COMPLEMENTO] aba "Dicas"
-    musculos_secundarios  VARCHAR(150)  NULL,                -- [COMPLEMENTO] "Secundários: ..."
-    equipamento           VARCHAR(100)  NULL,                -- [COMPLEMENTO]
-    nivel_dificuldade     VARCHAR(30)   NOT NULL DEFAULT 'Iniciante', -- [COMPLEMENTO] selo de nível
-    met                   DECIMAL(4,1)  NOT NULL DEFAULT 5.0, -- [COMPLEMENTO] equivalente metabólico (RF 7)
+    dicas                 TEXT          NULL,
+    musculos_secundarios  VARCHAR(150)  NULL,
+    equipamento           VARCHAR(100)  NULL,
+    nivel_dificuldade     VARCHAR(30)   NOT NULL DEFAULT 'Iniciante',
+    met                   DECIMAL(4,1)  NOT NULL DEFAULT 5.0,
     id_grupo_muscular     INT           NOT NULL,
 
     CONSTRAINT pk_exercicio PRIMARY KEY (id_exercicio),
@@ -77,9 +55,6 @@ CREATE TABLE exercicio (
 
 CREATE INDEX ix_exercicio_grupo ON exercicio (id_grupo_muscular);
 
--- -----------------------------------------------------------------------------
--- treino (Tabela 19)
--- -----------------------------------------------------------------------------
 CREATE TABLE treino (
     id_treino      INT           NOT NULL AUTO_INCREMENT,
     nome           VARCHAR(100)  NOT NULL,
@@ -91,15 +66,12 @@ CREATE TABLE treino (
         REFERENCES usuario (id_usuario) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
--- -----------------------------------------------------------------------------
--- item_treino (Tabela 20)
--- -----------------------------------------------------------------------------
 CREATE TABLE item_treino (
     id_item_treino      INT   NOT NULL AUTO_INCREMENT,
     ordem_execucao      INT   NOT NULL,
     numero_series       INT   NOT NULL,
     numero_repeticoes   INT   NOT NULL,
-    tempo_descanso_seg  INT   NOT NULL DEFAULT 90,           -- [COMPLEMENTO] caso de uso "Montar Treino"
+    tempo_descanso_seg  INT   NOT NULL DEFAULT 90,
     id_treino           INT   NOT NULL,
     id_exercicio        INT   NOT NULL,
 
@@ -114,18 +86,13 @@ CREATE TABLE item_treino (
     CONSTRAINT ck_item_treino_descanso CHECK (tempo_descanso_seg BETWEEN 0 AND 600)
 ) ENGINE = InnoDB;
 
--- -----------------------------------------------------------------------------
--- sessao_treino [COMPLEMENTO: tabela nova]
--- Cada vez que o usuário clica em "Iniciar Treino" nasce uma sessão. Ela
--- alimenta "Últimos registros", "dias seguidos" e "treinos concluídos".
--- -----------------------------------------------------------------------------
 CREATE TABLE sessao_treino (
     id_sessao            INT           NOT NULL AUTO_INCREMENT,
-    nome_treino          VARCHAR(100)  NOT NULL,             -- cópia do nome, preservada se o treino for excluído
+    nome_treino          VARCHAR(100)  NOT NULL,
     data_inicio          DATETIME      NOT NULL,
     data_fim             DATETIME      NULL,
     duracao_min          INT           NULL,
-    volume_total         DOUBLE        NOT NULL DEFAULT 0,   -- soma de carga x repetições x séries (kg)
+    volume_total         DOUBLE        NOT NULL DEFAULT 0,
     calorias_estimadas   DOUBLE        NOT NULL DEFAULT 0,
     status               VARCHAR(20)   NOT NULL DEFAULT 'Em andamento',
     id_usuario           INT           NOT NULL,
@@ -141,19 +108,16 @@ CREATE TABLE sessao_treino (
 
 CREATE INDEX ix_sessao_usuario_data ON sessao_treino (id_usuario, data_inicio);
 
--- -----------------------------------------------------------------------------
--- registro_carga (Tabela 22)
--- -----------------------------------------------------------------------------
 CREATE TABLE registro_carga (
     id_registro_carga   INT        NOT NULL AUTO_INCREMENT,
     carga_utilizada     DOUBLE     NOT NULL,
-    repeticoes_feitas   INT        NOT NULL,                 -- [COMPLEMENTO] campo "Reps feitas"
-    series_feitas       INT        NOT NULL DEFAULT 1,       -- [COMPLEMENTO] usado no volume de treino
-    alerta_sobrecarga   TINYINT(1) NOT NULL DEFAULT 0,       -- [COMPLEMENTO] 1 = manteve a carga após o alerta de +30%
+    repeticoes_feitas   INT        NOT NULL,
+    series_feitas       INT        NOT NULL DEFAULT 1,
+    alerta_sobrecarga   TINYINT(1) NOT NULL DEFAULT 0,
     data_registro       DATETIME   NOT NULL,
     id_usuario          INT        NOT NULL,
     id_exercicio        INT        NOT NULL,
-    id_sessao           INT        NULL,                     -- [COMPLEMENTO]
+    id_sessao           INT        NULL,
 
     CONSTRAINT pk_registro_carga PRIMARY KEY (id_registro_carga),
     CONSTRAINT fk_registro_carga_usuario FOREIGN KEY (id_usuario)
@@ -168,20 +132,17 @@ CREATE TABLE registro_carga (
 
 CREATE INDEX ix_registro_carga_usuario_ex ON registro_carga (id_usuario, id_exercicio, data_registro);
 
--- -----------------------------------------------------------------------------
--- registro_lesao (Tabela 21)
--- -----------------------------------------------------------------------------
 CREATE TABLE registro_lesao (
     id_registro_lesao   INT           NOT NULL AUTO_INCREMENT,
     local_lesao         VARCHAR(100)  NOT NULL,
     tipo_desconforto    VARCHAR(100)  NOT NULL,
     intensidade_dor     INT           NOT NULL,
     observacoes         TEXT          NULL,
-    carga_relacionada   DOUBLE        NULL,                  -- [COMPLEMENTO] RF 9: "carga exata que gerou o desconforto"
+    carga_relacionada   DOUBLE        NULL,
     data_registro       DATETIME      NOT NULL,
     id_usuario          INT           NOT NULL,
     id_exercicio        INT           NULL,
-    id_registro_carga   INT           NULL,                  -- [COMPLEMENTO] vínculo com a carga registrada
+    id_registro_carga   INT           NULL,
 
     CONSTRAINT pk_registro_lesao PRIMARY KEY (id_registro_lesao),
     CONSTRAINT fk_registro_lesao_usuario FOREIGN KEY (id_usuario)
@@ -193,16 +154,12 @@ CREATE TABLE registro_lesao (
     CONSTRAINT ck_registro_lesao_intensidade CHECK (intensidade_dor BETWEEN 1 AND 10)
 ) ENGINE = InnoDB;
 
--- -----------------------------------------------------------------------------
--- historico_evolucao (Tabela 23)
--- Uma linha por usuário por semana, atualizada ao finalizar cada sessão.
--- -----------------------------------------------------------------------------
 CREATE TABLE historico_evolucao (
     id_historico            INT       NOT NULL AUTO_INCREMENT,
     data_registro           DATETIME  NOT NULL,
-    semana_inicio           DATE      NOT NULL,              -- [COMPLEMENTO] segunda-feira da semana
+    semana_inicio           DATE      NOT NULL,
     volume_treino_semanal   DOUBLE    NOT NULL,
-    treinos_concluidos      INT       NOT NULL DEFAULT 0,    -- [COMPLEMENTO]
+    treinos_concluidos      INT       NOT NULL DEFAULT 0,
     id_usuario              INT       NOT NULL,
 
     CONSTRAINT pk_historico_evolucao PRIMARY KEY (id_historico),
@@ -211,19 +168,16 @@ CREATE TABLE historico_evolucao (
     CONSTRAINT uk_historico_semana UNIQUE (id_usuario, semana_inicio)
 ) ENGINE = InnoDB;
 
--- -----------------------------------------------------------------------------
--- gasto_caloricos (Tabela 24)
--- -----------------------------------------------------------------------------
 CREATE TABLE gasto_caloricos (
     id_gasto_calorico   INT           NOT NULL AUTO_INCREMENT,
     tipo_exercicio      VARCHAR(100)  NOT NULL,
-    tempo_atividade     DOUBLE        NOT NULL,              -- minutos
+    tempo_atividade     DOUBLE        NOT NULL,
     intensidade         VARCHAR(30)   NOT NULL,
-    resultado           DOUBLE        NOT NULL,              -- kcal
-    data_registro       DATETIME      NOT NULL,              -- [COMPLEMENTO]
+    resultado           DOUBLE        NOT NULL,
+    data_registro       DATETIME      NOT NULL,
     id_usuario          INT           NOT NULL,
     id_exercicio        INT           NOT NULL,
-    id_sessao           INT           NULL,                  -- [COMPLEMENTO]
+    id_sessao           INT           NULL,
 
     CONSTRAINT pk_gasto_caloricos PRIMARY KEY (id_gasto_calorico),
     CONSTRAINT fk_gasto_usuario FOREIGN KEY (id_usuario)

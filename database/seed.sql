@@ -1,12 +1,3 @@
--- =============================================================================
--- CORPUS: carga inicial da biblioteca (grupos musculares e exercícios)
--- Rodar depois do schema.sql. Conteúdo técnico vindo do protótipo do TG.
---
--- url_video aceita um arquivo local (assets/videos/...) ou um link do
--- YouTube (watch?v=, youtu.be/, shorts/). Com link do YouTube, a tela usa
--- o player incorporado.
--- =============================================================================
-
 SET NAMES utf8mb4;
 USE corpus;
 
@@ -22,7 +13,6 @@ INSERT INTO exercicio
     (id_exercicio, nome, url_video, url_thumb, instrucoes_tecnicas, alertas_seguranca, dicas,
      musculos_secundarios, equipamento, nivel_dificuldade, met, id_grupo_muscular)
 VALUES
--- ── PEITO ────────────────────────────────────────────────────────────────────
 (1, 'Supino Reto com Barra',
  'assets/videos/supino_reto_barra.mp4', 'assets/thumbs/supino_reto_barra.jpg',
  'Deite no banco com os pés firmes no chão, largura dos ombros.
@@ -64,7 +54,6 @@ Se sentir dor no punho, tente o apoio com os punhos fechados.',
 Faça pausas de 2 segundos no fundo para aumentar a intensidade.',
  'Tríceps, Deltóide, Core', 'Peso do corpo', 'Iniciante', 3.8, 1),
 
--- ── COSTAS ───────────────────────────────────────────────────────────────────
 (4, 'Remada Curvada com Barra',
  'assets/videos/remada_curvada_invertida.mp4', 'assets/thumbs/remada_curvada_invertida.jpg',
  'Em pé, incline o tronco a 45° com a coluna neutra e os joelhos levemente flexionados.
@@ -108,7 +97,6 @@ Use cinto e straps apenas após dominar completamente a técnica.',
 O terra recruta mais músculos que praticamente qualquer outro exercício.',
  'Pernas, Glúteos, Core', 'Barra', 'Avançado', 6.0, 2),
 
--- ── PERNAS ───────────────────────────────────────────────────────────────────
 (7, 'Agachamento Livre',
  'assets/videos/agachamento_livre.mp4', 'assets/thumbs/agachamento_livre.jpg',
  'Pés na largura dos ombros (ou um pouco mais), dedos levemente para fora.
@@ -138,7 +126,6 @@ Sempre recoloque a trava de segurança ao terminar a série.',
 Descer em ~3 segundos maximiza o trabalho muscular (fase excêntrica).',
  'Glúteos, Isquiotibiais', 'Leg press 45°', 'Iniciante', 5.0, 3),
 
--- ── OMBROS ───────────────────────────────────────────────────────────────────
 (9, 'Desenvolvimento com Halteres',
  'assets/videos/desenvolvimento_halteres.mp4', 'assets/thumbs/desenvolvimento_halteres.jpg',
  'Sente-se num banco com encosto reto, um halter em cada mão na altura dos ombros.
@@ -165,7 +152,6 @@ O deltóide medial é pequeno — use cargas leves e foque na técnica.',
 Descer em 3 a 4 segundos maximiza o estímulo muscular.',
  'Trapézio', 'Halteres', 'Iniciante', 3.5, 4),
 
--- ── BRAÇOS ───────────────────────────────────────────────────────────────────
 (11, 'Rosca Direta',
  'assets/videos/rosca_direta.mp4', 'assets/thumbs/rosca_direta.jpg',
  'Em pé, segure a barra ou os halteres com pegada supinada (palmas para cima).
@@ -192,7 +178,6 @@ Não "quebre" os punhos na posição final.',
 Drop-sets (redução progressiva da carga) intensificam o treino.',
  'Antebraço', 'Polia alta com corda', 'Iniciante', 3.5, 5),
 
--- ── CORE ─────────────────────────────────────────────────────────────────────
 (13, 'Prancha Isométrica',
  'assets/videos/prancha_isometrica.mp4', 'assets/thumbs/prancha_isometrica.jpg',
  'Apoie antebraços e pontas dos pés, formando uma linha reta do tornozelo à cabeça.

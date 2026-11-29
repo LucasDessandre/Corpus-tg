@@ -1,18 +1,4 @@
 <?php
-/* =============================================================================
-   Histórico de evolução (RF 11)
-
-   GET evolucao.php → resumo da semana atual (com a anterior para comparação),
-                      séries das últimas 4 semanas, séries desta semana por
-                      grupo muscular (com a faixa do nível) e os treinos
-                      finalizados dessas 4 semanas (Semana 1 = a mais antiga,
-                      Semana 4 = a atual)
-
-   O volume é medido em séries por grupo muscular, e não em tonelagem
-   (carga × reps × séries): na tonelagem, 1 rep com 100 kg vale o mesmo que
-   100 reps com 1 kg. A força de cada exercício é mostrada pela força
-   estimada (1RM), calculada na tela a partir de cargas.php.
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 
@@ -23,8 +9,6 @@ $pdo = db();
 $semanaAtual = new DateTimeImmutable(inicioDaSemana());
 $primeira = $semanaAtual->modify('-3 weeks');
 
-/* Totais de uma semana: treinos, calorias e minutos das sessões
-   finalizadas; séries de todos os registros da semana. */
 function totaisSemana(int $idUsuario, DateTimeImmutable $inicio): array
 {
     $st = db()->prepare(
@@ -58,12 +42,10 @@ for ($i = 0; $i < 4; $i++) {
     ];
 }
 
-/* Séries desta semana por grupo muscular x faixa do nível (RF 10, camada 3) */
 $st = $pdo->prepare('SELECT nivel_experiencia FROM usuario WHERE id_usuario = ?');
 $st->execute([$idUsuario]);
 $nivel = (string) $st->fetchColumn();
 
-/* Treinos finalizados das últimas 4 semanas, com as séries de cada um */
 $st = $pdo->prepare(
     "SELECT s.id_sessao, s.nome_treino, s.data_inicio, s.duracao_min, s.calorias_estimadas, s.status,
             (SELECT COALESCE(SUM(rc.series_feitas), 0) FROM registro_carga rc WHERE rc.id_sessao = s.id_sessao) AS series
@@ -88,5 +70,5 @@ responder(
         ],
         'ultimos' => $ultimos,
     ],
-    $ultimos ? 'Histórico de progresso exibido em tela' : 'Nenhum registro de atividade encontrado.'   // Msg11
+    $ultimos ? 'Histórico de progresso exibido em tela' : 'Nenhum registro de atividade encontrado.'
 );

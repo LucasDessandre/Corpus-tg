@@ -1,17 +1,3 @@
-/* =============================================================================
-   Histórico de evolução (RF 11)
-   Resumo da semana (comparado com a anterior), séries das últimas 4 semanas,
-   séries desta semana por grupo muscular (com a faixa do nível), evolução
-   de carga por exercício e os treinos das últimas 4 semanas, agrupados de
-   Semana 1 (a mais antiga) a Semana 4 (a atual). Cada treino abre o detalhe
-   com carga, repetições e séries de cada exercício.
-
-   Volume = séries por grupo muscular. O gráfico mostra a carga realmente
-   usada; a força estimada (1RM, Epley) é um cálculo e aparece só no detalhe
-   de cada ponto. A tonelagem não é exibida: nela 1 rep com 100 kg vale o
-   mesmo que 100 reps com 1 kg.
-   ============================================================================= */
-
 (async () => {
   'use strict';
 
@@ -109,7 +95,6 @@
       </div>`;
   }
 
-  /* Barras de séries por semana: a semana atual em destaque */
   function graficoSemanas(semanas) {
     const max = Math.max(...semanas.map((s) => s.series), 1);
     return `
@@ -124,9 +109,6 @@
       </div>`;
   }
 
-  /* Séries da semana de cada grupo, sobre a faixa recomendada para o nível
-     (RF 10, camada 3). A semana está em andamento: abaixo da faixa aparece
-     como "faltam N", não como erro. */
   function gruposFaixa({ nivel, faixa: [min, max], series: lista }) {
     const escala = Math.max(max * 1.25, ...lista.map((g) => g.series));
     const pct = (v) => `${((v / escala) * 100).toFixed(1)}%`;
@@ -151,7 +133,6 @@
       <p class="ajuda legenda-faixa"><span class="amostra-faixa"></span>Faixa recomendada para o nível ${esc(nivel)}: ${min} a ${max} séries por grupo na semana.</p>`;
   }
 
-  /* Treinos de uma semana (Semana 1 = mais antiga, Semana 4 = atual) */
   function blocoSemana(s, ultimos) {
     const ini = dia(s.semana_inicio), fim = dia(s.semana_fim + ' 23:59:59');
     const lista = ultimos.filter((u) => { const d = dia(u.data_inicio); return d >= ini && d <= fim; });
@@ -181,9 +162,6 @@
       </button>`;
   }
 
-  /* ---------------------------------------------------------------------------
-     Detalhe de um treino passado
-     ------------------------------------------------------------------------ */
   async function abrirSessao(id) {
     const m = Corpus.abrirModal('<p class="carregando">Carregando treino…</p>', 'modal-sessao');
     const r = await api.get(`sessoes.php?acao=detalhe&id=${id}`);
@@ -236,7 +214,6 @@
     m.el.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', m.fechar));
   }
 
-  /* Remove um treino do histórico, sempre com confirmação */
   async function removerSessao(s, m) {
     const ok = await Corpus.confirmar({
       titulo: 'Remover este treino?',
@@ -274,13 +251,6 @@
     if (b) abrirSessao(b.dataset.sessao);
   });
 
-  /* ---------------------------------------------------------------------------
-     Gráfico de carga por exercício (SVG desenhado na largura real da tela,
-     para o texto não encolher no celular). Cada ponto é um treino e mostra a
-     carga que o usuário de fato usou. A força estimada é só um cálculo, por
-     isso aparece apenas no detalhe do ponto selecionado (toque/clique ou
-     setas do teclado).
-     ------------------------------------------------------------------------ */
   const grafico = { pts: [], sel: 0 };
 
   async function carregarCargas(idExercicio) {
@@ -307,7 +277,6 @@
     const primeira = pts[0], ultima = pts[pts.length - 1];
     const evolucao = primeira.carga > 0 ? ((ultima.carga - primeira.carga) / primeira.carga) * 100 : 0;
 
-    /* Destaques: o que o usuário quer saber antes de ler o gráfico */
     const resumo = `
       <div class="resumo-forca">
         <div><span>Última carga</span><b>${num(ultima.carga, 1)} kg</b><small>em ${ddmm(ultima.data)}</small></div>
@@ -328,7 +297,6 @@
     const y = (v) => M.t + (1 - (v - y0) / (y1 - y0)) * (A - M.t - M.b);
     const caminho = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.carga).toFixed(1)}`).join(' ');
 
-    /* quais pontos ganham rótulo de valor e de data, sem sobrepor */
     const sel = grafico.sel;
     const cabem = Math.max(2, Math.floor((L - M.e - M.d) / 56));
     const comRotulo = (i) => pts.length <= cabem || i === sel || i === 0 || i === pts.length - 1 || i === maior;
@@ -354,7 +322,6 @@
           </g>`).join('')}
       </svg>`;
 
-    /* Legenda só com o que aparece neste gráfico */
     const legenda = [
       '<span><i class="lg-ponto"></i>um treino</span>',
       '<span><i class="lg-recorde"></i>maior carga</span>',
@@ -393,14 +360,12 @@
     alvo.querySelector('details').addEventListener('toggle', (e) => { grafico.explicaAberto = e.target.open; });
   }
 
-  /* Diferença em kg para o treino anterior */
   function variacao(atual, anterior) {
     const dif = Math.round((atual - anterior) * 10) / 10;
     return !dif ? '<span class="var">igual ao treino anterior</span>'
       : `<span class="var ${dif > 0 ? 'sobe' : 'desce'}">${dif > 0 ? '+' : '−'}${num(Math.abs(dif), 1)} kg em relação ao treino anterior</span>`;
   }
 
-  /* O que foi feito no treino do ponto selecionado e, à parte, a força estimada */
   function detalhePonto(i) {
     const p = grafico.pts[i], ant = grafico.pts[i - 1];
     return `
@@ -416,7 +381,6 @@
       </div>`;
   }
 
-  /* Redesenha na nova largura ao girar o celular ou redimensionar a janela */
   let tRes = 0;
   window.addEventListener('resize', () => { clearTimeout(tRes); tRes = setTimeout(desenharCarga, 150); });
 

@@ -1,13 +1,3 @@
--- =============================================================================
--- CORPUS: dados de demonstração (opcional)
--- Cria um usuário com 3 treinos e ~3 semanas de histórico, para apresentar
--- as telas de Início e Evolução já preenchidas. As datas são relativas ao
--- dia em que o script roda. Pode ser executado de novo: recria o usuário.
---
---     E-mail: demo@corpus.local
---     Senha : corpus123
--- =============================================================================
-
 SET NAMES utf8mb4;
 USE corpus;
 
@@ -19,7 +9,6 @@ VALUES ('Atleta Demo', 'demo@corpus.local',
         'Intermediário', 78.5, 178, NOW() - INTERVAL 30 DAY);
 SET @u = LAST_INSERT_ID();
 
--- Treinos ---------------------------------------------------------------------
 INSERT INTO treino (nome, data_criacao, id_usuario) VALUES ('Treino A — Peito e Tríceps', NOW() - INTERVAL 30 DAY, @u);
 SET @ta = LAST_INSERT_ID();
 INSERT INTO treino (nome, data_criacao, id_usuario) VALUES ('Treino B — Costas e Bíceps', NOW() - INTERVAL 30 DAY, @u);
@@ -32,7 +21,6 @@ INSERT INTO item_treino (ordem_execucao, numero_series, numero_repeticoes, id_tr
     (1, 4, 10, @tb, 5),  (2, 4, 10, @tb, 4),  (3, 3, 12, @tb, 11),
     (1, 4, 10, @tc, 7),  (2, 4, 12, @tc, 8),  (3, 3, 12, @tc, 10);
 
--- Sessões: dias atrás, treino e passo da progressão de carga -----------------
 CREATE TEMPORARY TABLE plano (dias INT, id_treino INT, passo INT);
 INSERT INTO plano VALUES
     (23, @ta, 0), (21, @tb, 0), (19, @tc, 0),
@@ -47,7 +35,6 @@ SELECT t.nome,
        42 + p.passo * 3, 'Finalizado', @u, t.id_treino
   FROM plano p JOIN treino t ON t.id_treino = p.id_treino;
 
--- Carga inicial e incremento por sessão de cada exercício
 CREATE TEMPORARY TABLE base (id_exercicio INT, carga DOUBLE, inc DOUBLE);
 INSERT INTO base VALUES
     (1, 40, 2.5), (2, 12, 1), (12, 20, 2.5),
@@ -65,7 +52,6 @@ SELECT b.carga + b.inc * p.passo, it.numero_repeticoes, it.numero_series, 0,
   JOIN base b         ON b.id_exercicio = it.id_exercicio
  WHERE s.id_usuario = @u;
 
--- Gasto calórico (mesma fórmula da aplicação) ---------------------------------
 INSERT INTO gasto_caloricos
     (tipo_exercicio, tempo_atividade, intensidade, resultado, data_registro, id_usuario, id_exercicio, id_sessao)
 SELECT CONCAT('Musculação (', g.nome, ')'),
@@ -78,7 +64,6 @@ SELECT CONCAT('Musculação (', g.nome, ')'),
   JOIN grupo_muscular g ON g.id_grupo_muscular = e.id_grupo_muscular
  WHERE rc.id_usuario = @u;
 
--- Totais das sessões ----------------------------------------------------------
 UPDATE sessao_treino s
   JOIN (SELECT id_sessao, SUM(carga_utilizada * repeticoes_feitas * series_feitas) AS v
           FROM registro_carga WHERE id_usuario = @u GROUP BY id_sessao) x ON x.id_sessao = s.id_sessao
@@ -89,7 +74,6 @@ UPDATE sessao_treino s
           FROM gasto_caloricos WHERE id_usuario = @u GROUP BY id_sessao) y ON y.id_sessao = s.id_sessao
    SET s.calorias_estimadas = y.k;
 
--- Histórico semanal (semana começa na segunda) ------------------------------
 INSERT INTO historico_evolucao (data_registro, semana_inicio, volume_treino_semanal, treinos_concluidos, id_usuario)
 SELECT MAX(data_fim),
        DATE(data_inicio) - INTERVAL WEEKDAY(data_inicio) DAY,
@@ -98,7 +82,6 @@ SELECT MAX(data_fim),
  WHERE id_usuario = @u AND status = 'Finalizado'
  GROUP BY DATE(data_inicio) - INTERVAL WEEKDAY(data_inicio) DAY;
 
--- Um relato de desconforto -----------------------------------------------------
 INSERT INTO registro_lesao
     (local_lesao, tipo_desconforto, intensidade_dor, observacoes, carga_relacionada, data_registro, id_usuario, id_exercicio)
 VALUES ('Coluna lombar', 'Desconforto articular', 4, 'Senti ao final da última série.', 40,

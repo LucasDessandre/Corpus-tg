@@ -1,16 +1,9 @@
 <?php
-/* =============================================================================
-   Biblioteca de exercícios (RF 3, RF 4, RF 5, RF 6)
-
-   GET exercicios.php              → todos os exercícios + grupos com contagem
-   GET exercicios.php?grupo=ID     → só os exercícios daquele grupo (RF 4)
-   GET exercicios.php?id=ID        → um exercício
-   ============================================================================= */
 
 require __DIR__ . '/_bootstrap.php';
 
 exigirMetodo('GET');
-exigirLogin();   // RF 3: pré-condição "o usuário deve estar logado"
+exigirLogin();
 
 $sqlBase =
     'SELECT e.*, g.nome AS grupo
@@ -50,7 +43,7 @@ $grupos = db()->query(
 )->fetchAll();
 
 $mensagem = $exercicios
-    ? ($grupo ? 'Filtro aplicado com sucesso' : 'Biblioteca carregada com sucesso')       // Msg3 / Msg4
-    : 'Nenhum exercício encontrado para este grupo muscular.';                            // Msg4
+    ? ($grupo ? 'Filtro aplicado com sucesso' : 'Biblioteca carregada com sucesso')
+    : 'Nenhum exercício encontrado para este grupo muscular.';
 
 responder(['grupos' => $grupos, 'exercicios' => $exercicios], $mensagem);

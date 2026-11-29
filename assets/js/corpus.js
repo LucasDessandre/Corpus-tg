@@ -1,26 +1,8 @@
-/* =============================================================================
-   CORPUS — Núcleo do front-end
-   Carregado por todas as telas antes do script da página. Reúne:
-     • cliente da API (fetch com tratamento de erro)
-     • controle de sessão (redireciona para o login quando expira)
-     • casca do site: barra superior, gaveta mobile e rodapé
-     • utilidades: ícones, toast, modais, formatação, vídeo
-     • RF 7: cálculo de gasto calórico
-   ============================================================================= */
-
 const Corpus = (() => {
   'use strict';
 
   const API = 'api/';
 
-  /* ---------------------------------------------------------------------------
-     API
-     O fetch só rejeita a Promise quando a requisição nem chega ao servidor;
-     um 404 ou 500 conta como "sucesso". Por isso o status é checado aqui e
-     toda chamada devolve o mesmo formato:
-         { ok: true,  dados, mensagem }
-         { ok: false, status, erro, ...extras }
-     ------------------------------------------------------------------------ */
   async function requisitar(caminho, metodo = 'GET', corpo) {
     const opcoes = { method: metodo, credentials: 'same-origin', headers: { Accept: 'application/json' } };
     if (corpo !== undefined) {
@@ -28,7 +10,6 @@ const Corpus = (() => {
       opcoes.body = JSON.stringify(corpo);
     }
 
-    /* Aberta como arquivo (duplo clique no .html), a página não alcança o PHP */
     if (location.protocol === 'file:') {
       return { ok: false, status: 0, erro: 'Abra o sistema pelo endereço http://localhost/Corpus/ (com o Apache ligado), e não pelo arquivo .html direto.' };
     }
@@ -41,7 +22,7 @@ const Corpus = (() => {
     }
 
     let json = null;
-    try { json = await resposta.json(); } catch (e) { /* resposta sem JSON */ }
+    try { json = await resposta.json(); } catch (e) { }
 
     if (resposta.status === 401 && !location.pathname.match(/(login|cadastro)\.html$/)) {
       irParaLogin();
@@ -61,15 +42,10 @@ const Corpus = (() => {
     del:  (c)    => requisitar(c, 'DELETE'),
   };
 
-  /* ---------------------------------------------------------------------------
-     Sessão
-     ------------------------------------------------------------------------ */
   function irParaLogin() {
     location.replace('login.html');
   }
 
-  /* Confirma no servidor que há usuário logado; senão, vai para o login.
-     Também preenche o nome do usuário na barra superior. */
   async function exigirLogin() {
     const r = await api.get('auth.php?acao=sessao');
     if (!r.ok) { irParaLogin(); throw new Error('não autenticado'); }
@@ -78,8 +54,6 @@ const Corpus = (() => {
     return r.dados;
   }
 
-  /* Faixa "Treino em andamento" abaixo da barra superior, em todas as telas
-     menos a do próprio treino, com o tempo decorrido e o atalho para voltar. */
   function mostrarTreinoAtivo(s) {
     const topo = document.querySelector('.topo');
     if (!s || !topo || /acompanhamento\.html$/.test(location.pathname)) return;
@@ -109,22 +83,17 @@ const Corpus = (() => {
     irParaLogin();
   }
 
-  /* localStorage pode falhar (janela anônima, dados bloqueados): nunca quebra a tela. */
   const armazenamento = {
     ler(chave) { try { return localStorage.getItem('corpus_' + chave); } catch (e) { return null; } },
-    gravar(chave, valor) { try { localStorage.setItem('corpus_' + chave, valor); } catch (e) { /* ignora */ } },
-    remover(chave) { try { localStorage.removeItem('corpus_' + chave); } catch (e) { /* ignora */ } },
+    gravar(chave, valor) { try { localStorage.setItem('corpus_' + chave, valor); } catch (e) { } },
+    remover(chave) { try { localStorage.removeItem('corpus_' + chave); } catch (e) { } },
   };
 
-  /* Treino escolhido pelo usuário (usado no Início, Biblioteca e Meu Treino). */
   const treinoAtual = {
     get() { return Number(armazenamento.ler('treino_atual')) || null; },
     set(id) { id ? armazenamento.gravar('treino_atual', String(id)) : armazenamento.remover('treino_atual'); },
   };
 
-  /* ---------------------------------------------------------------------------
-     Ícones (SVG em linha, herdam a cor do texto)
-     ------------------------------------------------------------------------ */
   const svg = (d, extra = '') =>
     `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
 
@@ -164,9 +133,6 @@ const Corpus = (() => {
     escudo:     svg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'),
   };
 
-  /* ---------------------------------------------------------------------------
-     Casca do site: barra superior, gaveta (celular) e rodapé
-     ------------------------------------------------------------------------ */
   const NAV = [
     { href: 'index.html',      rotulo: 'Início' },
     { href: 'biblioteca.html', rotulo: 'Biblioteca' },
@@ -249,9 +215,6 @@ const Corpus = (() => {
     chip.querySelector('.nome').textContent = u.nome_usuario.split(' ')[0];
   }
 
-  /* ---------------------------------------------------------------------------
-     Toast
-     ------------------------------------------------------------------------ */
   let toastTimer = null;
   function toast(msg, tipo = 'ok') {
     let el = document.getElementById('toast');
@@ -270,10 +233,6 @@ const Corpus = (() => {
     toastTimer = setTimeout(() => el.classList.remove('mostrar'), 3000);
   }
 
-  /* ---------------------------------------------------------------------------
-     Modais
-     abrirModal(html) devolve { el, fechar }. Fecha com Esc ou clique no fundo.
-     ------------------------------------------------------------------------ */
   const pilhaModais = [];
   function abrirModal(html, classe = '') {
     const fundo = document.createElement('div');
@@ -282,13 +241,11 @@ const Corpus = (() => {
     document.body.appendChild(fundo);
     const anterior = document.activeElement;
 
-    /* Com um modal sobre outro (ex.: confirmação dentro do detalhe), o Esc
-       fecha só o de cima */
     pilhaModais.push(fundo);
     const aoTeclar = (e) => { if (e.key === 'Escape' && pilhaModais.at(-1) === fundo) fechar(); };
     function fechar() {
       const i = pilhaModais.indexOf(fundo);
-      if (i < 0) return;   // já fechado
+      if (i < 0) return;
       document.removeEventListener('keydown', aoTeclar);
       pilhaModais.splice(i, 1);
       fundo.remove();
@@ -303,7 +260,6 @@ const Corpus = (() => {
     return { el: modal, fundo, fechar };
   }
 
-  /* Confirmação simples. Resolve true (confirmou) ou false. */
   function confirmar({ titulo, texto, ok = 'Confirmar', cancelar = 'Cancelar', classe = '', perigo = false }) {
     return new Promise((resolve) => {
       let resposta = false;
@@ -324,21 +280,14 @@ const Corpus = (() => {
     });
   }
 
-  /* ---------------------------------------------------------------------------
-     Formatação
-     ------------------------------------------------------------------------ */
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const num = (v, casas = 0) =>
     Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas });
 
-  /* 2200 → "2,2k" */
   const compacto = (v) => (v >= 1000 ? num(v / 1000, 1) + 'k' : num(v));
 
-  /* Comparação com a semana passada em linguagem simples (telas Início e
-     Evolução). A semana atual ainda está em andamento, então ficar abaixo
-     não aparece como queda: só informa quanto foi a semana passada. */
   function comparaSemana(atual, anterior, fmt) {
     const dif = Math.round((atual - anterior) * 10) / 10;
     if (dif > 0) return `<span class="delta sobe">${icone.cima}<span>${fmt(dif)} a mais que na semana passada</span></span>`;
@@ -346,12 +295,7 @@ const Corpus = (() => {
     return `<span class="delta igual">Semana passada: ${fmt(anterior)}</span>`;
   }
 
-  /* Força estimada (1RM): a carga máxima que a pessoa levantaria uma vez,
-     pela fórmula de Epley, carga × (1 + reps ÷ 30). Com 1 repetição a
-     própria carga já é o máximo. Acima de 12 repetições a estimativa perde
-     precisão (LeSuer et al., 1997). */
   const REPS_PRECISAS = 12;
-  /* Máximo de repetições por série, na meta e nas reps feitas (LIMITE_REPS da API) */
   const REPS_MAX = 25;
   function forcaEstimada(carga, reps) {
     carga = Number(carga); reps = Number(reps);
@@ -364,7 +308,6 @@ const Corpus = (() => {
 
   const iniciais = (nome) => String(nome || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 
-  /* "2026-10-15 08:30:00" → Date (formato do MySQL, hora local) */
   const data = (s) => new Date(String(s).replace(' ', 'T'));
 
   function dataRelativa(s) {
@@ -379,18 +322,9 @@ const Corpus = (() => {
     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
   }
 
-  /* ---------------------------------------------------------------------------
-     RF 7 — Cálculo de gasto calórico
-     Fórmula baseada no MET (equivalente metabólico) de cada exercício:
-         tempo (min) = séries × (repetições × 3 s + descanso) / 60
-         kcal        = MET × peso (kg) × tempo (h)
-     A API usa exatamente a mesma conta ao salvar (api/_funcoes.php).
-     ------------------------------------------------------------------------ */
   const PESO_PADRAO = 70;
   const SEG_POR_REP = 3;
 
-  /* RF 10, camada 3: séries semanais recomendadas por grupo muscular.
-     Mesmos valores de FAIXAS_SERIES_SEMANAIS em api/_funcoes.php. */
   const FAIXAS_SERIES = { 'Iniciante': [8, 12], 'Intermediário': [10, 16], 'Avançado': [12, 20] };
   const faixaSeries = (nivel) => FAIXAS_SERIES[nivel] || FAIXAS_SERIES.Iniciante;
 
@@ -400,16 +334,11 @@ const Corpus = (() => {
     return { tempoMin, kcal: Number(met) * kg * (tempoMin / 60) };
   }
 
-  /* ---------------------------------------------------------------------------
-     Vídeo de execução (RF 5)
-     url_video pode ser um arquivo local (.mp4) ou um link do YouTube.
-     ------------------------------------------------------------------------ */
   function youtubeId(url) {
     const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
     return m ? m[1] : null;
   }
 
-  /* Troca a capa pelo player só quando o usuário pede (RNF 02: poupa dados). */
   function tocarVideo(container, ex) {
     const id = youtubeId(ex.url_video);
     let el;
@@ -429,7 +358,7 @@ const Corpus = (() => {
       el.loop = true;
       el.muted = true;
       el.addEventListener('error', () => {
-        container.innerHTML = '<div class="player-erro">Erro ao carregar o vídeo de execução.</div>';  // Msg5
+        container.innerHTML = '<div class="player-erro">Erro ao carregar o vídeo de execução.</div>';
       });
     }
     container.innerHTML = '';

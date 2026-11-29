@@ -1,13 +1,4 @@
 <?php
-/* =============================================================================
-   Base comum de todos os endpoints da API.
-
-   Todo endpoint começa com:   require __DIR__ . '/_bootstrap.php';
-
-   Formato das respostas (JSON):
-       sucesso → { "ok": true,  "mensagem": "...", "dados": {...} }
-       erro    → { "ok": false, "erro": "..." }  com o status HTTP adequado
-   ============================================================================= */
 
 declare(strict_types=1);
 
@@ -21,8 +12,6 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
-/* Sessão PHP: o cookie não é acessível por JavaScript (httponly) e não é
-   enviado por formulários de outros sites (SameSite=Lax). */
 session_name('CORPUS_SESSAO');
 session_set_cookie_params([
     'lifetime' => 0,
@@ -33,17 +22,12 @@ session_set_cookie_params([
 ]);
 session_start();
 
-/* Qualquer exceção não tratada vira um 500 genérico. O detalhe vai para o
-   log do Apache, nunca para o navegador. */
 set_exception_handler(function (Throwable $e): void {
     error_log('[Corpus] ' . $e);
     http_response_code(500);
     echo json_encode(['ok' => false, 'erro' => 'Erro interno no servidor.'], JSON_UNESCAPED_UNICODE);
 });
 
-/* -----------------------------------------------------------------------------
-   Banco de dados
-   -------------------------------------------------------------------------- */
 function db(): PDO
 {
     static $pdo = null;
@@ -52,16 +36,13 @@ function db(): PDO
         $pdo = new PDO($dsn, DB_USER, DB_PASS, [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,   // prepared statements reais (contra SQL injection)
+            PDO::ATTR_EMULATE_PREPARES   => false,
         ]);
         $pdo->exec("SET time_zone = '" . date('P') . "'");
     }
     return $pdo;
 }
 
-/* -----------------------------------------------------------------------------
-   Respostas
-   -------------------------------------------------------------------------- */
 function responder(mixed $dados = null, string $mensagem = '', int $status = 200): never
 {
     http_response_code($status);
@@ -79,9 +60,6 @@ function falhar(string $erro, int $status = 400, array $extra = []): never
     exit;
 }
 
-/* -----------------------------------------------------------------------------
-   Requisição
-   -------------------------------------------------------------------------- */
 function metodo(): string
 {
     return $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -92,8 +70,6 @@ function acao(): string
     return (string) ($_GET['acao'] ?? '');
 }
 
-/* Corpo JSON da requisição. Exigir Content-Type JSON em toda escrita impede
-   que um formulário HTML de outro site dispare ações em nome do usuário. */
 function entrada(): array
 {
     $tipo = $_SERVER['CONTENT_TYPE'] ?? '';
@@ -115,7 +91,6 @@ function exigirMetodo(string ...$permitidos): void
     }
 }
 
-/* Devolve o id do usuário logado ou encerra com 401. */
 function exigirLogin(): int
 {
     if (empty($_SESSION['id_usuario'])) {
@@ -124,9 +99,6 @@ function exigirLogin(): int
     return (int) $_SESSION['id_usuario'];
 }
 
-/* -----------------------------------------------------------------------------
-   Validação simples de campos
-   -------------------------------------------------------------------------- */
 function texto(array $d, string $campo, int $max, bool $obrigatorio = true): ?string
 {
     $v = trim((string) ($d[$campo] ?? ''));

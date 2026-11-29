@@ -1,19 +1,3 @@
-/* =============================================================================
-   Biblioteca de exercícios
-     RF 3  catálogo de exercícios com orientações
-     RF 4  filtro por grupo muscular + contador (consulta ao banco, sem recarregar)
-     RF 5  vídeo de execução carregado sob demanda
-     RF 6  ficha com abas Execução, Alertas e Dicas
-
-   Filtros: o botão "Filtros" abre um painel com grupo muscular, nível de
-   dificuldade e ordenação; os filtros aplicados aparecem como etiquetas
-   removíveis. No celular, os cartões viram um carrossel (só eles deslizam).
-
-   Duas vistas na mesma página, controladas pelo endereço:
-       biblioteca.html                 → catálogo
-       biblioteca.html#exercicio-3     → ficha do exercício 3
-   ============================================================================= */
-
 (async () => {
   'use strict';
 
@@ -47,36 +31,31 @@
   ];
 
   const estado = {
-    todos: [],          // biblioteca completa (contagens, ficha e relacionados)
-    lista: [],          // resultado do filtro por grupo (vem da API — RF 4)
-    grupos: [],         // [{ id_grupo_muscular, nome, total }]
-    grupo: '',          // '' = todos
-    niveis: new Set(),  // vazio = todos os níveis
+    todos: [],
+    lista: [],
+    grupos: [],
+    grupo: '',
+    niveis: new Set(),
     ordem: 'nome',
     termo: '',
     aba: 'execucao',
   };
 
-  /* Link antigo ?ex=ID continua funcionando */
   const exAntigo = new URLSearchParams(location.search).get('ex');
   if (exAntigo) history.replaceState(null, '', `biblioteca.html#exercicio-${exAntigo}`);
 
-  /* Sem acento e minúsculo: ninguém digita "glúteos" com acento na academia */
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const criticos = (ex) => ex.alertas.filter((a) => a.critico).length;
   const nomeGrupo = (id) => estado.grupos.find((g) => String(g.id_grupo_muscular) === String(id))?.nome || '';
   const movel = () => matchMedia('(max-width: 640px)').matches;
 
-  /* ---------------------------------------------------------------------------
-     Dados
-     ------------------------------------------------------------------------ */
   async function carregarLista() {
     el.lista.setAttribute('aria-busy', 'true');
     const r = await api.get('exercicios.php' + (estado.grupo ? `?grupo=${estado.grupo}` : ''));
     el.lista.removeAttribute('aria-busy');
 
     if (!r.ok) {
-      el.lista.innerHTML = `<div class="vazio"><b>Erro ao carregar a lista de movimentos.</b>${esc(r.erro)}</div>`;  // Msg3
+      el.lista.innerHTML = `<div class="vazio"><b>Erro ao carregar a lista de movimentos.</b>${esc(r.erro)}</div>`;
       return false;
     }
     estado.lista = r.dados.exercicios;
@@ -86,9 +65,6 @@
     return true;
   }
 
-  /* ---------------------------------------------------------------------------
-     Filtragem e ordenação (nível, busca e ordem no navegador; grupo na API)
-     ------------------------------------------------------------------------ */
   function aplicarFiltros(lista, { niveis, termo, ordem }) {
     const t = norm(termo.trim());
     return lista
@@ -103,7 +79,6 @@
       });
   }
 
-  /* Contagem para o painel, antes de aplicar (usa a biblioteca completa) */
   function contarCom(rascunho) {
     const base = rascunho.grupo
       ? estado.todos.filter((e) => String(e.id_grupo_muscular) === String(rascunho.grupo))
@@ -111,9 +86,6 @@
     return aplicarFiltros(base, { ...rascunho, termo: estado.termo }).length;
   }
 
-  /* ---------------------------------------------------------------------------
-     Catálogo
-     ------------------------------------------------------------------------ */
   function renderLista() {
     const lista = aplicarFiltros(estado.lista, estado);
     el.contador.innerHTML = `<b>${lista.length}</b> exercício${lista.length === 1 ? '' : 's'} encontrado${lista.length === 1 ? '' : 's'}`;
@@ -123,12 +95,11 @@
     el.lista.innerHTML = lista.length
       ? lista.map(cardHTML).join('')
       : `<div class="vazio" style="grid-column:1/-1"><b>Nenhum exercício encontrado</b>
-          ${estado.termo ? 'Tente outro termo de busca ou ' : ''}Ajuste os filtros para ver mais exercícios.</div>`;  // Msg4
+          ${estado.termo ? 'Tente outro termo de busca ou ' : ''}Ajuste os filtros para ver mais exercícios.</div>`;
     el.lista.scrollLeft = 0;
     atualizarPosicao();
   }
 
-  /* Etiquetas dos filtros aplicados, cada uma com botão de remover */
   function renderAtivos() {
     const ativos = [];
     if (estado.grupo) ativos.push({ chave: 'grupo', rotulo: nomeGrupo(estado.grupo) });
@@ -171,14 +142,10 @@
       </a>`;
   }
 
-  /* ---------------------------------------------------------------------------
-     Carrossel (celular): posição "3 de 13" e pontos
-     ------------------------------------------------------------------------ */
   function posicaoDe(container) {
     const cartoes = container.querySelectorAll('.ex-card');
     if (!cartoes.length) return { atual: 0, total: 0 };
     const passo = cartoes.length > 1 ? cartoes[1].offsetLeft - cartoes[0].offsetLeft : 0;
-    /* passo 0 = ainda sem layout (elemento oculto) ou grade em colunas: começa no primeiro */
     const atual = passo > 0 ? Math.min(cartoes.length, Math.round(container.scrollLeft / passo) + 1) : 1;
     return { atual, total: cartoes.length };
   }
@@ -203,9 +170,6 @@
   }, { passive: true });
   matchMedia('(max-width: 640px)').addEventListener('change', atualizarPosicao);
 
-  /* ---------------------------------------------------------------------------
-     Painel de filtros
-     ------------------------------------------------------------------------ */
   function abrirFiltros() {
     const rascunho = { grupo: estado.grupo, niveis: new Set(estado.niveis), ordem: estado.ordem };
     const total = estado.grupos.reduce((s, g) => s + Number(g.total), 0);
@@ -287,7 +251,7 @@
     estado.grupo = grupo;
     estado.niveis = new Set(niveis);
     estado.ordem = ordem;
-    if (mudouGrupo) await carregarLista();   // RF 4: o grupo é filtrado no banco
+    if (mudouGrupo) await carregarLista();
     else renderLista();
   }
 
@@ -307,9 +271,6 @@
 
   el.q.addEventListener('input', () => { estado.termo = el.q.value; renderLista(); });
 
-  /* ---------------------------------------------------------------------------
-     Ficha do exercício
-     ------------------------------------------------------------------------ */
   function renderFicha(ex) {
     const relacionados = [
       ...estado.todos.filter((e) => e.grupo === ex.grupo && e.id_exercicio !== ex.id_exercicio),
@@ -378,7 +339,6 @@
     if (rel) {
       const pos = el.ficha.querySelector('#posicaoRelacionados');
       rel.addEventListener('scroll', () => desenharPosicao(pos, rel), { passive: true });
-      /* desenha depois que a ficha aparece na tela (oculta, não há medidas) */
       requestAnimationFrame(() => desenharPosicao(pos, rel));
     }
 
@@ -407,9 +367,6 @@
       <li><span class="n">${i + 1}</span><span>${esc(p)}</span></li>`).join('')}</ol>`;
   }
 
-  /* ---------------------------------------------------------------------------
-     Navegação entre catálogo e ficha
-     ------------------------------------------------------------------------ */
   function rotear() {
     const m = location.hash.match(/^#exercicio-(\d+)$/);
     const ex = m && estado.todos.find((e) => e.id_exercicio === Number(m[1]));
@@ -431,14 +388,10 @@
     window.scrollTo({ top: 0 });
   }
 
-  /* ---------------------------------------------------------------------------
-     Ações
-     ------------------------------------------------------------------------ */
   async function adicionar(ex, botao) {
     botao.disabled = true;
     let r = await api.post('treinos.php?acao=adicionar', { id_treino: treinoAtual.get(), id_exercicio: ex.id_exercicio });
     if (!r.ok && r.status === 404 && treinoAtual.get()) {
-      /* treino guardado no navegador foi excluído: usa o mais recente */
       treinoAtual.set(null);
       r = await api.post('treinos.php?acao=adicionar', { id_exercicio: ex.id_exercicio });
     }

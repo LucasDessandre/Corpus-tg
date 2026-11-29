@@ -1,13 +1,3 @@
-"""Atualiza a versão (?v=...) dos arquivos CSS e JS referenciados nas páginas.
-
-Navegadores guardam CSS e JS em cache. Depois de uma atualização, uma página
-nova pode rodar com um script antigo e quebrar. Mudar o ?v= no endereço obriga
-o navegador a buscar o arquivo de novo.
-
-Uso (na pasta do projeto):
-    python tools/versionar.py            # versão = data e hora atuais
-    python tools/versionar.py 20261023   # versão informada
-"""
 import datetime, glob, os, re, sys
 
 raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
