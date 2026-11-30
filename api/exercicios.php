@@ -47,3 +47,5 @@ $mensagem = $exercicios
     : 'Nenhum exercício encontrado para este grupo muscular.';
 
 responder(['grupos' => $grupos, 'exercicios' => $exercicios], $mensagem);
+
+
